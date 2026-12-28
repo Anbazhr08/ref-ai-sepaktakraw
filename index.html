@@ -2,148 +2,198 @@
 <html lang="ms">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ref-AI: Bulatan Servis Sepak Takraw</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ref-AI: Landscape Sepak Takraw</title>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
     <style>
+        * { box-sizing: border-box; }
         body {
             font-family: Arial, sans-serif;
-            text-align: center;
             background-color: #111;
             color: white;
             margin: 0;
-            padding: 10px;
+            padding: 8px;
+            height: 100vh;
+            overflow: hidden;
             transition: background-color 0.2s;
         }
         body.batal { background-color: #dc2626 !important; }
         body.sah { background-color: #16a34a !important; }
-        
-        .container {
-            position: relative;
+
+        /* Susun atur Landscape: Kamera kiri, Panel kanan */
+        .app-layout {
+            display: flex;
+            flex-direction: row;
+            gap: 10px;
+            height: 100%;
             width: 100%;
-            max-width: 480px;
-            margin: 10px auto;
+        }
+
+        /* Jika pengguna masih pegang telefon menegak (Portrait) */
+        @media (orientation: portrait) {
+            body { overflow-y: auto; height: auto; }
+            .app-layout { flex-direction: column; }
+            .video-panel { flex: none; height: 55vh; }
+        }
+
+        .video-panel {
+            flex: 1.8;
+            position: relative;
+            background: #000;
             border: 3px solid white;
             border-radius: 10px;
             overflow: hidden;
-            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
         video { display: none; }
         canvas {
             width: 100%;
-            height: auto;
-            display: block;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        /* Paparan status terapung di atas kamera */
+        .overlay-status {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 6px 12px;
+            border-radius: 8px;
+            text-align: left;
+            pointer-events: none;
         }
         #status {
-            font-size: 26px;
+            font-size: 20px;
             font-weight: bold;
-            margin: 6px 0 4px;
+            margin: 0;
         }
         #detail {
-            font-size: 14px;
-            margin-bottom: 8px;
+            font-size: 12px;
+            margin: 2px 0 0;
+            opacity: 0.9;
         }
+
+        .control-panel {
+            flex: 1;
+            background: rgba(0, 0, 0, 0.75);
+            border-radius: 10px;
+            padding: 10px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 12px;
+        }
+
         button {
-            padding: 12px 20px;
-            font-size: 16px;
+            width: 100%;
+            padding: 10px;
+            font-size: 14px;
             font-weight: bold;
             border: none;
             border-radius: 8px;
             cursor: pointer;
-            margin: 4px;
         }
-        #start-btn { background-color: #2563eb; color: white; }
+        #start-btn { background-color: #2563eb; color: white; padding: 14px; font-size: 16px; }
         #scan-btn { background-color: #f59e0b; color: #111; display: none; }
         #scan-btn.active { background-color: #ef4444; color: white; }
 
         .foot-selector {
             display: none;
-            margin: 8px auto;
-            max-width: 480px;
+            gap: 6px;
         }
         .foot-btn {
+            flex: 1;
             background-color: #374151;
             color: white;
-            padding: 8px 16px;
-            font-size: 14px;
+            padding: 8px;
+            font-size: 12px;
         }
         .foot-btn.selected {
             background-color: #10b981;
-            color: white;
             border: 2px solid white;
         }
-        .controls {
-            background: rgba(0,0,0,0.7);
-            padding: 12px;
-            border-radius: 8px;
-            max-width: 480px;
-            margin: 10px auto;
-            font-size: 13px;
-            text-align: left;
+
+        .controls-box {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            border-top: 1px solid #444;
+            padding-top: 6px;
         }
-        .control-row { margin-bottom: 10px; }
-        .control-row label { display: block; margin-bottom: 2px; }
+        .control-row label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1px;
+        }
         .highlight-row {
             background: rgba(250, 204, 21, 0.15);
-            padding: 6px 8px;
+            padding: 5px 6px;
             border-radius: 6px;
             border: 1px solid #facc15;
         }
-        input[type="range"] { width: 100%; }
+        input[type="range"] {
+            width: 100%;
+            margin: 0;
+            height: 18px;
+        }
     </style>
 </head>
 <body>
 
-    <div id="status">REF-AI: SEDIA</div>
-    <div id="detail">Tekan Mula Kamera untuk bermula</div>
-    
-    <div>
-        <button id="start-btn" onclick="startApp()">MULA KAMERA</button>
-        <button id="scan-btn" onclick="toggleScan()">IMBASAN: OFF (Tekan ON)</button>
-    </div>
-
-    <!-- Pilihan Kaki Non-Kick -->
-    <div class="foot-selector" id="foot-selector">
-        <span style="font-size:13px; display:block; margin-bottom:4px;">Pilih Kaki Non-Kick (Tumpuan):</span>
-        <button class="foot-btn selected" id="btn-left" onclick="setFoot('left')">KAKI KIRI</button>
-        <button class="foot-btn" id="btn-right" onclick="setFoot('right')">KAKI KANAN</button>
-    </div>
-
-    <div class="container">
-        <video id="input_video" playsinline></video>
-        <canvas id="output_canvas" width="480" height="640"></canvas>
-    </div>
-
-    <div class="controls">
-        <!-- Saiz Keseluruhan -->
-        <div class="control-row highlight-row">
-            <label><b>Saiz Keseluruhan (Kecil / Besar): <span id="scale-val">100</span>%</b></label>
-            <input type="range" id="scale-slider" min="30" max="150" value="100" oninput="updateCircle()">
+    <div class="app-layout">
+        <!-- SEBELAH KIRI: KAMERA PENUH -->
+        <div class="video-panel">
+            <video id="input_video" playsinline></video>
+            <canvas id="output_canvas"></canvas>
+            <div class="overlay-status">
+                <div id="status">REF-AI: SEDIA</div>
+                <div id="detail">Tekan Mula Kamera & pusing telefon melintang</div>
+            </div>
         </div>
 
-        <div class="control-row">
-            <label>Lebar Bulatan: <span id="rx-val">35</span>%</label>
-            <input type="range" id="rx-slider" min="10" max="48" value="35" oninput="updateCircle()">
-        </div>
-        <div class="control-row">
-            <label>Tinggi/Bujur (ikut sudut kamera): <span id="ry-val">20</span>%</label>
-            <input type="range" id="ry-slider" min="5" max="45" value="20" oninput="updateCircle()">
-        </div>
-        
-        <!-- Tool Baharu: Kiri / Kanan -->
-        <div class="control-row">
-            <label>Gerak Kiri / Kanan Posisi Bulatan: <span id="cx-val">50</span>%</label>
-            <input type="range" id="cx-slider" min="10" max="90" value="50" oninput="updateCircle()">
-        </div>
+        <!-- SEBELAH KANAN: PANEL KAWALAN & KALIBRASI -->
+        <div class="control-panel">
+            <button id="start-btn" onclick="startApp()">MULA KAMERA</button>
+            <button id="scan-btn" onclick="toggleScan()">IMBASAN: OFF (Tekan ON)</button>
 
-        <div class="control-row">
-            <label>Naik/Turun Posisi Bulatan: <span id="cy-val">65</span>%</label>
-            <input type="range" id="cy-slider" min="20" max="90" value="65" oninput="updateCircle()">
+            <div class="foot-selector" id="foot-selector">
+                <button class="foot-btn selected" id="btn-left" onclick="setFoot('left')">KAKI KIRI</button>
+                <button class="foot-btn" id="btn-right" onclick="setFoot('right')">KAKI KANAN</button>
+            </div>
+
+            <div class="controls-box">
+                <div class="control-row highlight-row">
+                    <label><b>Saiz Bulatan:</b> <span><span id="scale-val">100</span>%</span></label>
+                    <input type="range" id="scale-slider" min="30" max="150" value="100" oninput="updateCircle()">
+                </div>
+
+                <div class="control-row">
+                    <label><span>Lebar:</span> <span><span id="rx-val">28</span>%</span></label>
+                    <input type="range" id="rx-slider" min="8" max="48" value="28" oninput="updateCircle()">
+                </div>
+                <div class="control-row">
+                    <label><span>Tinggi/Bujur:</span> <span><span id="ry-val">22</span>%</span></label>
+                    <input type="range" id="ry-slider" min="5" max="45" value="22" oninput="updateCircle()">
+                </div>
+                <div class="control-row">
+                    <label><span>Kiri / Kanan:</span> <span><span id="cx-val">50</span>%</span></label>
+                    <input type="range" id="cx-slider" min="10" max="90" value="50" oninput="updateCircle()">
+                </div>
+                <div class="control-row">
+                    <label><span>Atas / Bawah:</span> <span><span id="cy-val">68</span>%</span></label>
+                    <input type="range" id="cy-slider" min="20" max="92" value="68" oninput="updateCircle()">
+                </div>
+                <p style="margin:2px 0 0; opacity:0.8; font-size:11px; text-align:center;">
+                    *Hanya memantau <b>Buku Lali & Tumit</b> (pinggul diabaikan).<br>
+                    *<b>AUTO-STOP</b> selepas 1 kesalahan.
+                </p>
+            </div>
         </div>
-        <p style="margin:5px 0 0; opacity:0.85; font-size:12px; text-align:center;">
-            *Sistem akan <b>AUTO-STOP</b> selepas mengesan 1 kesalahan supaya tidak bising semasa permainan berlangsung.
-        </p>
     </div>
 
     <script>
@@ -159,10 +209,10 @@
         let targetFoot = 'left';
 
         let circleScale = 1.00;
-        let cxRatio = 0.50; // Tengah (50%)
-        let cyRatio = 0.65;
-        let rxRatio = 0.35;
-        let ryRatio = 0.20;
+        let cxRatio = 0.50;
+        let cyRatio = 0.68;
+        let rxRatio = 0.28;
+        let ryRatio = 0.22;
 
         let audioCtx;
 
@@ -174,13 +224,13 @@
                 scanBtn.classList.add('active');
                 document.body.className = "";
                 statusEl.innerText = "MENGIMBAS...";
-                detailEl.innerText = `Memantau kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} (1 kali imbasan)`;
+                detailEl.innerText = `Pantau buku lali ${targetFoot === 'left' ? 'KIRI' : 'KANAN'}`;
             } else {
                 isScanning = false;
                 scanBtn.innerText = "IMBASAN: OFF (Tekan ON)";
                 scanBtn.classList.remove('active');
                 document.body.className = "";
-                statusEl.innerText = "MOD STANDBY (OFF)";
+                statusEl.innerText = "STANDBY (OFF)";
                 detailEl.innerText = "Laras bulatan & tekan ON bila sedia";
             }
         }
@@ -190,7 +240,7 @@
             document.getElementById('btn-left').classList.toggle('selected', foot === 'left');
             document.getElementById('btn-right').classList.toggle('selected', foot === 'right');
             if (isScanning && !isLocked) {
-                detailEl.innerText = `Memantau kaki ${foot === 'left' ? 'KIRI' : 'KANAN'} (1 kali imbasan)`;
+                detailEl.innerText = `Pantau buku lali ${foot === 'left' ? 'KIRI' : 'KANAN'}`;
             }
         }
 
@@ -250,22 +300,39 @@
             canvasCtx.stroke();
 
             if (results.poseLandmarks) {
-                drawConnectors(canvasCtx, results.poseLandmarks, POSE_CONNECTIONS, {color: '#00FF00', lineWidth: 2});
+                // Hanya ambil titik bawah (Buku Lali, Tumit, Hujung Jari Kaki)
+                // Kiri: 27 (Ankle), 29 (Heel), 31 (Toe) | Kanan: 28, 30, 32
+                const idxAnkle = (targetFoot === 'left') ? 27 : 28;
+                const idxHeel  = (targetFoot === 'left') ? 29 : 30;
+                const idxToe   = (targetFoot === 'left') ? 31 : 32;
 
-                const ankleIndex = (targetFoot === 'left') ? 27 : 28;
-                const nonKickAnkle = results.poseLandmarks[ankleIndex];
+                const ankle = results.poseLandmarks[idxAnkle];
+                const heel  = results.poseLandmarks[idxHeel];
+                const toe   = results.poseLandmarks[idxToe];
 
-                if (nonKickAnkle && nonKickAnkle.visibility > 0.5) {
-                    const ax = nonKickAnkle.x * w;
-                    const ay = nonKickAnkle.y * h;
+                // Pastikan keyakinan AI tinggi (> 0.65) supaya tidak terkeliru dengan pinggul
+                if (ankle && ankle.visibility > 0.65) {
+                    const ax = ankle.x * w;
+                    const ay = ankle.y * h;
                     const inside = isInsideEllipse(ax, ay, cx, cy, rx, ry);
 
+                    // Lukis garisan pendek tapak kaki sahaja (tiada garisan pinggul)
+                    if (heel && toe && heel.visibility > 0.5 && toe.visibility > 0.5) {
+                        canvasCtx.beginPath();
+                        canvasCtx.moveTo(heel.x * w, heel.y * h);
+                        canvasCtx.lineTo(toe.x * w, toe.y * h);
+                        canvasCtx.strokeStyle = '#00FF00';
+                        canvasCtx.lineWidth = 5;
+                        canvasCtx.stroke();
+                    }
+
+                    // Titik fokus Buku Lali
                     canvasCtx.beginPath();
                     canvasCtx.arc(ax, ay, 14, 0, 2 * Math.PI);
                     canvasCtx.fillStyle = isLocked ? '#ef4444' : ((!isScanning) ? '#facc15' : (inside ? '#3b82f6' : '#ef4444'));
                     canvasCtx.fill();
                     canvasCtx.strokeStyle = 'white';
-                    canvasCtx.lineWidth = 2;
+                    canvasCtx.lineWidth = 3;
                     canvasCtx.stroke();
 
                     if (isScanning && !isLocked) {
@@ -274,14 +341,14 @@
                             isScanning = false;
                             document.body.className = "batal";
                             statusEl.innerText = "BATAL! ❌ (DIKUNCI)";
-                            detailEl.innerText = `Kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} keluar. Tekan RESET untuk servis baru.`;
+                            detailEl.innerText = `Kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} keluar bulatan`;
                             scanBtn.innerText = "RESET / IMBAS SEMULA";
                             scanBtn.classList.remove('active');
                             playBeep();
                         } else {
                             document.body.className = "sah";
                             statusEl.innerText = "SAH ✓";
-                            detailEl.innerText = `Kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} dalam bulatan`;
+                            detailEl.innerText = `Kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} dalam zon`;
                         }
                     }
                 }
@@ -295,8 +362,8 @@
         pose.setOptions({
             modelComplexity: 1,
             smoothLandmarks: true,
-            minDetectionConfidence: 0.5,
-            minTrackingConfidence: 0.5
+            minDetectionConfidence: 0.7, // Ditingkatkan supaya lebih tepat
+            minTrackingConfidence: 0.7
         });
         pose.onResults(onResults);
 
@@ -313,9 +380,9 @@
                 videoElement.srcObject = stream;
                 await videoElement.play();
 
-                scanBtn.style.display = 'inline-block';
-                document.getElementById('foot-selector').style.display = 'block';
-                statusEl.innerText = "MOD STANDBY (OFF)";
+                scanBtn.style.display = 'block';
+                document.getElementById('foot-selector').style.display = 'flex';
+                statusEl.innerText = "STANDBY (OFF)";
                 detailEl.innerText = "Laras bulatan & tekan ON bila sedia";
 
                 async function detectFrame() {
@@ -329,7 +396,7 @@
                 statusEl.innerText = "RALAT KAMERA";
                 detailEl.innerText = "Sila tutup aplikasi lain & refresh.";
                 console.error(err);
-                document.getElementById('start-btn').style.display = 'inline-block';
+                document.getElementById('start-btn').style.display = 'block';
             }
         }
     </script>
