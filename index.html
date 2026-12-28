@@ -4,92 +4,88 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Ref-AI | Sepak Takraw</title>
+<title>Ref-AI | MediaPipe Detection</title>
 
 <style>
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  font-family: Arial, sans-serif;
   background: #10151d;
   color: white;
+  font-family: Arial, sans-serif;
   text-align: center;
 }
 
 header {
   background: #870000;
-  padding: 22px 12px;
+  padding: 20px;
 }
 
-header h1 {
-  margin: 0;
-  font-size: 27px;
-}
-
-header p {
-  margin-bottom: 0;
-  font-size: 13px;
-}
+header h1 { margin: 0; }
 
 .container {
   max-width: 750px;
   margin: auto;
-  padding: 18px;
+  padding: 15px;
 }
 
 .panel {
   background: #1d2632;
-  padding: 18px;
-  border-radius: 12px;
+  padding: 16px;
   margin-bottom: 15px;
+  border-radius: 12px;
+}
+
+.camera-box {
+  position: relative;
+  width: 100%;
+  background: black;
+  overflow: hidden;
+  border-radius: 10px;
 }
 
 video {
+  display: block;
   width: 100%;
-  background: #000;
-  border-radius: 10px;
-  min-height: 220px;
-  object-fit: cover;
+  height: auto;
 }
 
-.status {
-  padding: 17px;
-  border-radius: 10px;
-  background: #174c31;
-  font-size: 23px;
-  font-weight: bold;
-  margin: 15px 0;
-}
-
-.status.error {
-  background: #9b1010;
+canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 button {
-  padding: 13px 18px;
+  padding: 13px 17px;
   margin: 5px;
   border: none;
   border-radius: 8px;
-  font-size: 14px;
   font-weight: bold;
   cursor: pointer;
 }
 
 .start { background: #16a05b; color: white; }
+.ai { background: #1769aa; color: white; }
 .stop { background: #b62b2b; color: white; }
 .test { background: #e6a800; color: black; }
 
-.small {
-  color: #b8c2cf;
-  font-size: 12px;
-  line-height: 1.6;
+.status {
+  padding: 15px;
+  background: #174c31;
+  border-radius: 8px;
+  font-size: 19px;
+  font-weight: bold;
 }
 
-footer {
-  padding: 20px;
-  color: #9ba8b6;
-  font-size: 12px;
+.info {
+  color: #bdc8d5;
+  font-size: 13px;
+  line-height: 1.7;
 }
 </style>
 </head>
@@ -104,107 +100,261 @@ footer {
 <div class="container">
 
   <div class="panel">
-    <h3>LIVE CAMERA</h3>
+    <h3>LIVE CAMERA + AI POSE</h3>
 
-    <video id="camera" autoplay playsinline muted></video>
+    <div class="camera-box">
+      <video id="camera" autoplay playsinline muted></video>
+      <canvas id="canvas"></canvas>
+    </div>
 
     <button class="start" onclick="startCamera()">
       START CAMERA
     </button>
 
+    <button class="ai" onclick="startAI()">
+      START AI DETECTION
+    </button>
+
     <button class="stop" onclick="stopCamera()">
-      STOP CAMERA
+      STOP SYSTEM
     </button>
   </div>
 
   <div class="panel">
-    <h3>STATUS SISTEM</h3>
+    <h3>AI SYSTEM STATUS</h3>
 
     <div class="status" id="status">
       SYSTEM READY
     </div>
 
-    <p id="message">
-      Menunggu sambungan kamera.
-    </p>
-
-    <p class="small">
-      AI FOOT DETECTION: BELUM DIAKTIFKAN
+    <p id="message" class="info">
+      Menunggu kamera diaktifkan.
     </p>
   </div>
 
   <div class="panel">
-    <h3>UJIAN AMARAN</h3>
+    <h3>FOOT LANDMARK DETECTION</h3>
 
+    <p id="footInfo" class="info">
+      Menunggu pengesanan kaki.
+    </p>
+  </div>
+
+  <div class="panel">
+    <h3>UJIAN BUNYI</h3>
     <button class="test" onclick="testAlarm()">
       TEST BEEP
     </button>
-
-    <p class="small">
-      Butang ini menguji fungsi bunyi amaran sahaja.
-      Ia belum mengesan kesalahan kaki secara automatik.
-    </p>
   </div>
 
   <div class="panel">
-    <h3>MAKLUMAT INOVASI</h3>
-    <p>Teknologi: AI Pose Estimation</p>
-    <p>Fokus: Non-Kicking Foot Detection</p>
-    <p>Peraturan: ISTAF 2024 - Klausa 11.1.4</p>
+    <p class="info">
+      REF-AI PROTOTYPE<br>
+      MediaPipe Pose Landmarker<br>
+      ISTAF 2024 - Clause 11.1.4
+    </p>
   </div>
 
 </div>
 
-<footer>
-  REF-AI PROTOTYPE | SEPAK TAKRAW
-</footer>
+<script type="module">
 
-<script>
-let cameraStream = null;
+import {
+  FilesetResolver,
+  PoseLandmarker
+} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/+esm";
+
+const video = document.getElementById("camera");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+let stream = null;
+let landmarker = null;
+let animationId = null;
+let lastVideoTime = -1;
+
+const status = document.getElementById("status");
+const message = document.getElementById("message");
+const footInfo = document.getElementById("footInfo");
 
 async function startCamera() {
   try {
-    cameraStream = await navigator.mediaDevices.getUserMedia({
+    stream = await navigator.mediaDevices.getUserMedia({
       video: {
-        facingMode: "environment"
+        facingMode: "environment",
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
       },
       audio: false
     });
 
-    document.getElementById("camera").srcObject =
-      cameraStream;
+    video.srcObject = stream;
+    await video.play();
 
-    document.getElementById("status").className =
-      "status";
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
 
-    document.getElementById("status").textContent =
-      "CAMERA ACTIVE";
-
-    document.getElementById("message").textContent =
-      "Kamera berjaya disambungkan. Menunggu modul AI.";
+    status.textContent = "CAMERA ACTIVE";
+    message.textContent =
+      "Kamera berjaya diaktifkan. Tekan START AI DETECTION.";
 
   } catch (error) {
-    document.getElementById("message").textContent =
-      "Kamera gagal dibuka: " + error.message;
+    message.textContent = "Ralat kamera: " + error.message;
   }
+}
+
+async function startAI() {
+  if (!stream) {
+    message.textContent = "Sila aktifkan kamera dahulu.";
+    return;
+  }
+
+  try {
+    status.textContent = "LOADING AI...";
+    message.textContent =
+      "Sedang memuat turun model MediaPipe.";
+
+    if (!landmarker) {
+
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm"
+      );
+
+      landmarker = await PoseLandmarker.createFromOptions(
+        vision,
+        {
+          baseOptions: {
+            modelAssetPath:
+              "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
+          },
+
+          runningMode: "VIDEO",
+          numPoses: 1,
+          minPoseDetectionConfidence: 0.5,
+          minPosePresenceConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        }
+      );
+    }
+
+    status.textContent = "AI ACTIVE";
+    message.textContent =
+      "MediaPipe berjaya dimulakan.";
+
+    lastVideoTime = -1;
+    detectPose();
+
+  } catch (error) {
+    status.textContent = "AI ERROR";
+    message.textContent = error.message;
+    console.error(error);
+  }
+}
+
+function detectPose() {
+
+  if (!stream || !landmarker) return;
+
+  if (
+    video.readyState >= 2 &&
+    video.currentTime !== lastVideoTime
+  ) {
+
+    lastVideoTime = video.currentTime;
+
+    const results = landmarker.detectForVideo(
+      video,
+      performance.now()
+    );
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (results.landmarks.length > 0) {
+
+      const points = results.landmarks[0];
+
+      // Draw body landmarks
+      points.forEach((point, index) => {
+
+        const isFoot = [27, 28, 29, 30, 31, 32].includes(index);
+
+        ctx.beginPath();
+
+        ctx.arc(
+          point.x * canvas.width,
+          point.y * canvas.height,
+          isFoot ? 9 : 4,
+          0,
+          2 * Math.PI
+        );
+
+        ctx.fillStyle = isFoot ? "#ffcc00" : "#00ff88";
+        ctx.fill();
+
+      });
+
+      // Foot landmark information
+      const leftAnkle = points[27];
+      const rightAnkle = points[28];
+      const leftHeel = points[29];
+      const rightHeel = points[30];
+      const leftFoot = points[31];
+      const rightFoot = points[32];
+
+      footInfo.innerHTML =
+        "LEFT ANKLE: " + leftAnkle.x.toFixed(3) +
+        ", " + leftAnkle.y.toFixed(3) + "<br>" +
+
+        "RIGHT ANKLE: " + rightAnkle.x.toFixed(3) +
+        ", " + rightAnkle.y.toFixed(3) + "<br>" +
+
+        "LEFT HEEL: " + leftHeel.x.toFixed(3) +
+        ", " + leftHeel.y.toFixed(3) + "<br>" +
+
+        "RIGHT HEEL: " + rightHeel.x.toFixed(3) +
+        ", " + rightHeel.y.toFixed(3) + "<br>" +
+
+        "LEFT FOOT INDEX: " + leftFoot.x.toFixed(3) +
+        ", " + leftFoot.y.toFixed(3) + "<br>" +
+
+        "RIGHT FOOT INDEX: " + rightFoot.x.toFixed(3) +
+        ", " + rightFoot.y.toFixed(3);
+
+      message.textContent =
+        "Pemain dikesan. Titik rangka badan sedang dianalisis.";
+
+    } else {
+
+      footInfo.textContent = "Tiada kaki dikesan.";
+      message.textContent = "AI sedang mencari pemain.";
+    }
+  }
+
+  animationId = requestAnimationFrame(detectPose);
 }
 
 function stopCamera() {
-  if (cameraStream) {
-    cameraStream.getTracks().forEach(track => track.stop());
-    cameraStream = null;
+
+  if (animationId) {
+    cancelAnimationFrame(animationId);
+    animationId = null;
   }
 
-  document.getElementById("camera").srcObject = null;
+  if (stream) {
+    stream.getTracks().forEach(track => track.stop());
+    stream = null;
+  }
 
-  document.getElementById("status").textContent =
-    "SYSTEM READY";
+  video.srcObject = null;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  document.getElementById("message").textContent =
-    "Kamera telah dihentikan.";
+  status.textContent = "SYSTEM READY";
+  message.textContent = "Sistem dihentikan.";
+  footInfo.textContent = "Menunggu pengesanan kaki.";
 }
 
 function testAlarm() {
+
   const audio = new AudioContext();
   const oscillator = audio.createOscillator();
   const gain = audio.createGain();
@@ -222,6 +372,7 @@ function testAlarm() {
     audio.close();
   }, 400);
 }
+
 </script>
 
 </body>
