@@ -2,186 +2,149 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Ref-AI | MediaPipe Detection</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ref-AI | Pembantu Pengadil Digital</title>
 
-<style>
-* { box-sizing: border-box; }
+  <style>
+    * { box-sizing: border-box; }
 
-body {
-  margin: 0;
-  background: #10151d;
-  color: white;
-  font-family: Arial, sans-serif;
-  text-align: center;
-}
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #101820;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+    }
 
-header {
-  background: #870000;
-  padding: 20px;
-}
+    h1 { color: #00e0a4; }
 
-header h1 { margin: 0; }
+    .container {
+      max-width: 700px;
+      margin: auto;
+    }
 
-.container {
-  max-width: 750px;
-  margin: auto;
-  padding: 15px;
-}
+    .camera-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #000;
+      overflow: hidden;
+      border: 2px solid #00e0a4;
+      border-radius: 12px;
+    }
 
-.panel {
-  background: #1d2632;
-  padding: 16px;
-  margin-bottom: 15px;
-  border-radius: 12px;
-}
+    video, canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
 
-.camera-box {
-  position: relative;
-  width: 100%;
-  background: black;
-  overflow: hidden;
-  border-radius: 10px;
-}
+    video {
+      display: block;
+      background: #000;
+    }
 
-video {
-  display: block;
-  width: 100%;
-  height: auto;
-}
+    canvas { pointer-events: none; }
 
-canvas {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
+    button {
+      margin: 7px;
+      padding: 13px 18px;
+      border: 0;
+      border-radius: 8px;
+      background: #00c995;
+      color: #071b17;
+      font-weight: bold;
+      cursor: pointer;
+    }
 
-button {
-  padding: 13px 17px;
-  margin: 5px;
-  border: none;
-  border-radius: 8px;
-  font-weight: bold;
-  cursor: pointer;
-}
+    button.stop { background: #e05252; color: white; }
+    button.test { background: #f2c14e; }
 
-.start { background: #16a05b; color: white; }
-.ai { background: #1769aa; color: white; }
-.stop { background: #b62b2b; color: white; }
-.test { background: #e6a800; color: black; }
+    #status {
+      margin: 15px 0;
+      padding: 12px;
+      background: #26343e;
+      border-radius: 8px;
+      color: #00e0a4;
+    }
 
-.status {
-  padding: 15px;
-  background: #174c31;
-  border-radius: 8px;
-  font-size: 19px;
-  font-weight: bold;
-}
-
-.info {
-  color: #bdc8d5;
-  font-size: 13px;
-  line-height: 1.7;
-}
-</style>
+    #message {
+      min-height: 24px;
+      color: #ffd166;
+      font-size: 14px;
+    }
+  </style>
 </head>
 
 <body>
-
-<header>
-  <h1>REF-AI</h1>
-  <p>PEMBANTU PENGADIL DIGITAL SEPAK TAKRAW</p>
-</header>
-
 <div class="container">
 
-  <div class="panel">
-    <h3>LIVE CAMERA + AI POSE</h3>
+  <h1>REF-AI</h1>
+  <p>Pembantu Pengadil Digital Sepak Takraw</p>
 
-    <div class="camera-box">
-      <video id="camera" autoplay playsinline muted></video>
-      <canvas id="canvas"></canvas>
-    </div>
+  <div id="status">SYSTEM READY</div>
 
-    <button class="start" onclick="startCamera()">
-      START CAMERA
-    </button>
-
-    <button class="ai" onclick="startAI()">
-      START AI DETECTION
-    </button>
-
-    <button class="stop" onclick="stopCamera()">
-      STOP SYSTEM
-    </button>
+  <div class="camera-box">
+    <video id="camera" autoplay muted playsinline></video>
+    <canvas id="canvas"></canvas>
   </div>
 
-  <div class="panel">
-    <h3>AI SYSTEM STATUS</h3>
+  <p id="message">Sila aktifkan kamera untuk memulakan sistem.</p>
 
-    <div class="status" id="status">
-      SYSTEM READY
-    </div>
-
-    <p id="message" class="info">
-      Menunggu kamera diaktifkan.
-    </p>
-  </div>
-
-  <div class="panel">
-    <h3>FOOT LANDMARK DETECTION</h3>
-
-    <p id="footInfo" class="info">
-      Menunggu pengesanan kaki.
-    </p>
-  </div>
-
-  <div class="panel">
-    <h3>UJIAN BUNYI</h3>
-    <button class="test" onclick="testAlarm()">
-      TEST BEEP
-    </button>
-  </div>
-
-  <div class="panel">
-    <p class="info">
-      REF-AI PROTOTYPE<br>
-      MediaPipe Pose Landmarker<br>
-      ISTAF 2024 - Clause 11.1.4
-    </p>
-  </div>
+  <button id="startCamera">START CAMERA</button>
+  <button id="startAI">START AI DETECTION</button>
+  <button id="stopSystem" class="stop">STOP SYSTEM</button>
+  <button id="testBeep" class="test">TEST BEEP</button>
 
 </div>
 
 <script type="module">
-
 import {
   FilesetResolver,
   PoseLandmarker
-} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/+esm";
+} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
 
 const video = document.getElementById("camera");
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 
+const statusBox = document.getElementById("status");
+const message = document.getElementById("message");
+
+const cameraButton = document.getElementById("startCamera");
+const aiButton = document.getElementById("startAI");
+const stopButton = document.getElementById("stopSystem");
+const beepButton = document.getElementById("testBeep");
+
 let stream = null;
-let landmarker = null;
+let poseLandmarker = null;
 let animationId = null;
+let aiRunning = false;
 let lastVideoTime = -1;
 
-const status = document.getElementById("status");
-const message = document.getElementById("message");
-const footInfo = document.getElementById("footInfo");
+function updateStatus(text) {
+  statusBox.textContent = text;
+}
 
 async function startCamera() {
   try {
+    message.textContent = "Sedang mengaktifkan kamera...";
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error("Akses kamera tidak disokong. Buka laman melalui HTTPS dan Chrome.");
+    }
+
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+    }
+
     stream = await navigator.mediaDevices.getUserMedia({
       video: {
-        facingMode: "environment",
+        facingMode: { ideal: "environment" },
         width: { ideal: 1280 },
         height: { ideal: 720 }
       },
@@ -189,151 +152,135 @@ async function startCamera() {
     });
 
     video.srcObject = stream;
+
+    await new Promise((resolve, reject) => {
+      video.onloadedmetadata = resolve;
+      video.onerror = () => reject(new Error("Video gagal dimuatkan."));
+    });
+
     await video.play();
 
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
 
-    status.textContent = "CAMERA ACTIVE";
-    message.textContent =
-      "Kamera berjaya diaktifkan. Tekan START AI DETECTION.";
+    updateStatus("CAMERA ACTIVE");
+    message.textContent = "Kamera berjaya diaktifkan.";
 
   } catch (error) {
-    message.textContent = "Ralat kamera: " + error.message;
+    console.error(error);
+    updateStatus("CAMERA ERROR");
+    message.textContent = error.name + ": " + error.message;
   }
 }
 
+async function loadAI() {
+  if (poseLandmarker) return;
+
+  message.textContent = "Sedang memuatkan model AI. Sila tunggu...";
+
+  const vision = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+  );
+
+  poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath:
+        "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
+    },
+    runningMode: "VIDEO",
+    numPoses: 1
+  });
+}
+
 async function startAI() {
-  if (!stream) {
-    message.textContent = "Sila aktifkan kamera dahulu.";
-    return;
-  }
-
   try {
-    status.textContent = "LOADING AI...";
-    message.textContent =
-      "Sedang memuat turun model MediaPipe.";
-
-    if (!landmarker) {
-
-      const vision = await FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm"
-      );
-
-      landmarker = await PoseLandmarker.createFromOptions(
-        vision,
-        {
-          baseOptions: {
-            modelAssetPath:
-              "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
-          },
-
-          runningMode: "VIDEO",
-          numPoses: 1,
-          minPoseDetectionConfidence: 0.5,
-          minPosePresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5
-        }
-      );
+    if (!stream || video.readyState < 2) {
+      message.textContent = "Sila aktifkan kamera dahulu.";
+      return;
     }
 
-    status.textContent = "AI ACTIVE";
-    message.textContent =
-      "MediaPipe berjaya dimulakan.";
+    aiButton.disabled = true;
+    updateStatus("LOADING AI");
 
-    lastVideoTime = -1;
+    await loadAI();
+
+    aiRunning = true;
+    updateStatus("AI DETECTION ACTIVE");
+    message.textContent = "AI sedang mengesan kedudukan badan.";
+
     detectPose();
 
   } catch (error) {
-    status.textContent = "AI ERROR";
-    message.textContent = error.message;
     console.error(error);
+    updateStatus("AI ERROR");
+    message.textContent = error.message;
+  } finally {
+    aiButton.disabled = false;
   }
 }
 
 function detectPose() {
+  if (!aiRunning) return;
 
-  if (!stream || !landmarker) return;
-
-  if (
-    video.readyState >= 2 &&
-    video.currentTime !== lastVideoTime
-  ) {
-
+  if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
     lastVideoTime = video.currentTime;
 
-    const results = landmarker.detectForVideo(
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const result = poseLandmarker.detectForVideo(
       video,
       performance.now()
     );
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (result.landmarks && result.landmarks.length > 0) {
+      const landmarks = result.landmarks[0];
 
-    if (results.landmarks.length > 0) {
-
-      const points = results.landmarks[0];
-
-      // Draw body landmarks
-      points.forEach((point, index) => {
-
-        const isFoot = [27, 28, 29, 30, 31, 32].includes(index);
+      // Paparkan titik sendi badan yang dikesan AI.
+      for (const point of landmarks) {
+        if (point.visibility !== undefined && point.visibility < 0.5) {
+          continue;
+        }
 
         ctx.beginPath();
-
         ctx.arc(
           point.x * canvas.width,
           point.y * canvas.height,
-          isFoot ? 9 : 4,
-          0,
-          2 * Math.PI
+          5, 0, 2 * Math.PI
         );
-
-        ctx.fillStyle = isFoot ? "#ffcc00" : "#00ff88";
+        ctx.fillStyle = "#00ff99";
         ctx.fill();
+      }
 
-      });
+      // Sambungan bahagian kaki.
+      const connections = [
+        [23, 25], [25, 27], [27, 29], [29, 31],
+        [24, 26], [26, 28], [28, 30], [30, 32],
+        [23, 24]
+      ];
 
-      // Foot landmark information
-      const leftAnkle = points[27];
-      const rightAnkle = points[28];
-      const leftHeel = points[29];
-      const rightHeel = points[30];
-      const leftFoot = points[31];
-      const rightFoot = points[32];
+      ctx.strokeStyle = "#00e0a4";
+      ctx.lineWidth = 3;
 
-      footInfo.innerHTML =
-        "LEFT ANKLE: " + leftAnkle.x.toFixed(3) +
-        ", " + leftAnkle.y.toFixed(3) + "<br>" +
+      for (const [a, b] of connections) {
+        const p1 = landmarks[a];
+        const p2 = landmarks[b];
 
-        "RIGHT ANKLE: " + rightAnkle.x.toFixed(3) +
-        ", " + rightAnkle.y.toFixed(3) + "<br>" +
-
-        "LEFT HEEL: " + leftHeel.x.toFixed(3) +
-        ", " + leftHeel.y.toFixed(3) + "<br>" +
-
-        "RIGHT HEEL: " + rightHeel.x.toFixed(3) +
-        ", " + rightHeel.y.toFixed(3) + "<br>" +
-
-        "LEFT FOOT INDEX: " + leftFoot.x.toFixed(3) +
-        ", " + leftFoot.y.toFixed(3) + "<br>" +
-
-        "RIGHT FOOT INDEX: " + rightFoot.x.toFixed(3) +
-        ", " + rightFoot.y.toFixed(3);
-
-      message.textContent =
-        "Pemain dikesan. Titik rangka badan sedang dianalisis.";
-
-    } else {
-
-      footInfo.textContent = "Tiada kaki dikesan.";
-      message.textContent = "AI sedang mencari pemain.";
+        ctx.beginPath();
+        ctx.moveTo(p1.x * canvas.width, p1.y * canvas.height);
+        ctx.lineTo(p2.x * canvas.width, p2.y * canvas.height);
+        ctx.stroke();
+      }
     }
   }
 
   animationId = requestAnimationFrame(detectPose);
 }
 
-function stopCamera() {
+function stopSystem() {
+  aiRunning = false;
 
   if (animationId) {
     cancelAnimationFrame(animationId);
@@ -348,32 +295,42 @@ function stopCamera() {
   video.srcObject = null;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  status.textContent = "SYSTEM READY";
-  message.textContent = "Sistem dihentikan.";
-  footInfo.textContent = "Menunggu pengesanan kaki.";
+  updateStatus("SYSTEM STOPPED");
+  message.textContent = "Sistem telah dihentikan.";
 }
 
-function testAlarm() {
+function testBeep() {
+  const AudioContextClass =
+    window.AudioContext || window.webkitAudioContext;
 
-  const audio = new AudioContext();
+  if (!AudioContextClass) {
+    message.textContent = "Audio tidak disokong oleh pelayar.";
+    return;
+  }
+
+  const audio = new AudioContextClass();
   const oscillator = audio.createOscillator();
   const gain = audio.createGain();
+
+  oscillator.type = "sine";
+  oscillator.frequency.value = 850;
+  gain.gain.value = 0.2;
 
   oscillator.connect(gain);
   gain.connect(audio.destination);
 
-  oscillator.frequency.value = 1000;
-  gain.gain.value = 0.2;
-
   oscillator.start();
+  oscillator.stop(audio.currentTime + 0.3);
 
-  setTimeout(() => {
-    oscillator.stop();
-    audio.close();
-  }, 400);
+  oscillator.onended = () => audio.close();
 }
 
-</script>
+// Sambungkan butang kepada fungsi JavaScript.
+cameraButton.addEventListener("click", startCamera);
+aiButton.addEventListener("click", startAI);
+stopButton.addEventListener("click", stopSystem);
+beepButton.addEventListener("click", testBeep);
 
+</script>
 </body>
 </html>
