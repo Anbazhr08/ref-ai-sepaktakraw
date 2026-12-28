@@ -36,24 +36,42 @@
             display: block;
         }
         #status {
-            font-size: 30px;
+            font-size: 28px;
             font-weight: bold;
-            margin: 8px 0 4px;
+            margin: 6px 0 4px;
         }
         #detail {
-            font-size: 15px;
+            font-size: 14px;
             margin-bottom: 8px;
         }
         button {
-            padding: 14px 28px;
-            font-size: 18px;
+            padding: 12px 20px;
+            font-size: 16px;
             font-weight: bold;
-            background-color: #2563eb;
-            color: white;
             border: none;
             border-radius: 8px;
             cursor: pointer;
-            margin: 8px 5px;
+            margin: 4px;
+        }
+        #start-btn { background-color: #2563eb; color: white; }
+        #scan-btn { background-color: #f59e0b; color: #111; display: none; }
+        #scan-btn.active { background-color: #ef4444; color: white; }
+
+        .foot-selector {
+            display: none;
+            margin: 8px auto;
+            max-width: 480px;
+        }
+        .foot-btn {
+            background-color: #374151;
+            color: white;
+            padding: 8px 16px;
+            font-size: 14px;
+        }
+        .foot-btn.selected {
+            background-color: #10b981;
+            color: white;
+            border: 2px solid white;
         }
         .controls {
             background: rgba(0,0,0,0.7);
@@ -64,18 +82,26 @@
             font-size: 13px;
             text-align: left;
         }
-        .control-row {
-            margin-bottom: 8px;
-        }
+        .control-row { margin-bottom: 8px; }
         input[type="range"] { width: 100%; }
     </style>
 </head>
 <body>
 
     <div id="status">REF-AI: SEDIA</div>
-    <div id="detail">Tekan Mula & laras bulatan ikut gelanggang</div>
+    <div id="detail">Tekan Mula Kamera untuk bermula</div>
     
-    <button id="start-btn" onclick="startApp()">MULA KAMERA</button>
+    <div>
+        <button id="start-btn" onclick="startApp()">MULA KAMERA</button>
+        <button id="scan-btn" onclick="toggleScan()">IMBASAN: OFF (Tekan ON)</button>
+    </div>
+
+    <!-- Pilihan Kaki Non-Kick -->
+    <div class="foot-selector" id="foot-selector">
+        <span style="font-size:13px; display:block; margin-bottom:4px;">Pilih Kaki Non-Kick (Tumpuan):</span>
+        <button class="foot-btn selected" id="btn-left" onclick="setFoot('left')">KAKI KIRI</button>
+        <button class="foot-btn" id="btn-right" onclick="setFoot('right')">KAKI KANAN</button>
+    </div>
 
     <div class="container">
         <video id="input_video" playsinline></video>
@@ -96,7 +122,7 @@
             <input type="range" id="cy-slider" min="20" max="90" value="65" oninput="updateCircle()">
         </div>
         <p style="margin:5px 0 0; opacity:0.85; font-size:12px; text-align:center;">
-            *Jika titik biru buku lali keluar dari garisan kuning bulatan = <b>BATAL + BEEP</b>
+            *Titik biru/merah besar = kaki non-kick yang dipantau sahaja.
         </p>
     </div>
 
@@ -106,15 +132,43 @@
         const canvasCtx = canvasElement.getContext('2d');
         const statusEl = document.getElementById('status');
         const detailEl = document.getElementById('detail');
+        const scanBtn = document.getElementById('scan-btn');
 
-        // Tetapan asal bulatan servis (dalam peratus skrin)
-        let cxRatio = 0.50; // Tengah kiri-kanan
-        let cyRatio = 0.65; // Posisi bawah sedikit (tempat kaki)
-        let rxRatio = 0.35; // Jejari lebar (mendatar)
-        let ryRatio = 0.20; // Jejari tinggi (menegak - bujur perspektif)
+        let isScanning = false;       // Mula dalam keadaan OFF (senyap)
+        let targetFoot = 'left';      // 'left' = kaki kiri (Landmark 27), 'right' = kaki kanan (Landmark 28)
+
+        let cxRatio = 0.50;
+        let cyRatio = 0.65;
+        let rxRatio = 0.35;
+        let ryRatio = 0.20;
 
         let audioCtx;
         let lastBeep = 0;
+
+        function toggleScan() {
+            isScanning = !isScanning;
+            if (isScanning) {
+                scanBtn.innerText = "IMBASAN: ON (Tekan OFF)";
+                scanBtn.classList.add('active');
+                statusEl.innerText = "MENGIMBAS...";
+                detailEl.innerText = `Memantau kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} (non-kick)`;
+            } else {
+                scanBtn.innerText = "IMBASAN: OFF (Tekan ON)";
+                scanBtn.classList.remove('active');
+                document.body.className = "";
+                statusEl.innerText = "MOD STANDBY (OFF)";
+                detailEl.innerText = "Laras bulatan & tekan ON bila sedia";
+            }
+        }
+
+        function setFoot(foot) {
+            targetFoot = foot;
+            document.getElementById('btn-left').classList.toggle('selected', foot === 'left');
+            document.getElementById('btn-right').classList.toggle('selected', foot === 'right');
+            if (isScanning) {
+                detailEl.innerText = `Memantau kaki ${foot === 'left' ? 'KIRI' : 'KANAN'} (non-kick)`;
+            }
+        }
 
         function updateCircle() {
             rxRatio = document.getElementById('rx-slider').value / 100;
@@ -157,7 +211,6 @@
             canvasCtx.clearRect(0, 0, w, h);
             canvasCtx.drawImage(results.image, 0, 0, w, h);
 
-            // Kira koordinat bulatan servis pada skrin
             const cx = cxRatio * w;
             const cy = cyRatio * h;
             const rx = rxRatio * w;
@@ -172,38 +225,38 @@
 
             if (results.poseLandmarks) {
                 drawConnectors(canvasCtx, results.poseLandmarks, POSE_CONNECTIONS, {color: '#00FF00', lineWidth: 2});
-                drawLandmarks(canvasCtx, results.poseLandmarks, {color: '#FF0000', lineWidth: 1, radius: 3});
 
-                const leftAnkle = results.poseLandmarks[27];
-                const rightAnkle = results.poseLandmarks[28];
+                // Pilih SATU kaki sahaja berdasarkan pilihan (27 = kiri, 28 = kanan)
+                const ankleIndex = (targetFoot === 'left') ? 27 : 28;
+                const nonKickAnkle = results.poseLandmarks[ankleIndex];
 
-                let anyOut = false;
+                if (nonKickAnkle && nonKickAnkle.visibility > 0.5) {
+                    const ax = nonKickAnkle.x * w;
+                    const ay = nonKickAnkle.y * h;
+                    const inside = isInsideEllipse(ax, ay, cx, cy, rx, ry);
 
-                [leftAnkle, rightAnkle].forEach(ankle => {
-                    if (ankle && ankle.visibility > 0.5) {
-                        const ax = ankle.x * w;
-                        const ay = ankle.y * h;
-                        const inside = isInsideEllipse(ax, ay, cx, cy, rx, ry);
+                    // Lukis titik besar pada kaki non-kick sahaja
+                    canvasCtx.beginPath();
+                    canvasCtx.arc(ax, ay, 14, 0, 2 * Math.PI);
+                    canvasCtx.fillStyle = (!isScanning) ? '#facc15' : (inside ? '#3b82f6' : '#ef4444');
+                    canvasCtx.fill();
+                    canvasCtx.strokeStyle = 'white';
+                    canvasCtx.lineWidth = 2;
+                    canvasCtx.stroke();
 
-                        // Lukis titik biru jika dalam bulatan, merah jika luar
-                        canvasCtx.beginPath();
-                        canvasCtx.arc(ax, ay, 12, 0, 2 * Math.PI);
-                        canvasCtx.fillStyle = inside ? '#3b82f6' : '#ef4444';
-                        canvasCtx.fill();
-
-                        if (!inside) anyOut = true;
+                    // Hanya aktifkan amaran & bunyi jika mod IMBASAN = ON
+                    if (isScanning) {
+                        if (!inside) {
+                            document.body.className = "batal";
+                            statusEl.innerText = "BATAL! ❌";
+                            detailEl.innerText = `Kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} keluar bulatan`;
+                            playBeep();
+                        } else {
+                            document.body.className = "sah";
+                            statusEl.innerText = "SAH ✓";
+                            detailEl.innerText = `Kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} dalam bulatan`;
+                        }
                     }
-                });
-
-                if (anyOut) {
-                    document.body.className = "batal";
-                    statusEl.innerText = "BATAL! ❌";
-                    detailEl.innerText = "Kaki keluar dari bulatan servis";
-                    playBeep();
-                } else {
-                    document.body.className = "sah";
-                    statusEl.innerText = "SAH ✓";
-                    detailEl.innerText = "Posisi kaki di dalam bulatan";
                 }
             }
             canvasCtx.restore();
@@ -232,6 +285,12 @@
                 });
                 videoElement.srcObject = stream;
                 await videoElement.play();
+
+                // Tunjukkan butang ON/OFF dan pilihan kaki selepas kamera aktif
+                scanBtn.style.display = 'inline-block';
+                document.getElementById('foot-selector').style.display = 'block';
+                statusEl.innerText = "MOD STANDBY (OFF)";
+                detailEl.innerText = "Laras bulatan & tekan ON bila sedia";
 
                 async function detectFrame() {
                     if (videoElement.readyState >= 2) {
