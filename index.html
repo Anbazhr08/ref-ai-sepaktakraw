@@ -36,7 +36,7 @@
             display: block;
         }
         #status {
-            font-size: 28px;
+            font-size: 26px;
             font-weight: bold;
             margin: 6px 0 4px;
         }
@@ -122,7 +122,7 @@
             <input type="range" id="cy-slider" min="20" max="90" value="65" oninput="updateCircle()">
         </div>
         <p style="margin:5px 0 0; opacity:0.85; font-size:12px; text-align:center;">
-            *Titik biru/merah besar = kaki non-kick yang dipantau sahaja.
+            *Sistem akan <b>AUTO-STOP</b> selepas mengesan 1 kesalahan supaya tidak bising semasa permainan berlangsung.
         </p>
     </div>
 
@@ -134,8 +134,9 @@
         const detailEl = document.getElementById('detail');
         const scanBtn = document.getElementById('scan-btn');
 
-        let isScanning = false;       // Mula dalam keadaan OFF (senyap)
-        let targetFoot = 'left';      // 'left' = kaki kiri (Landmark 27), 'right' = kaki kanan (Landmark 28)
+        let isScanning = false;
+        let isLocked = false; // Kunci keputusan supaya hanya detect sekali
+        let targetFoot = 'left';
 
         let cxRatio = 0.50;
         let cyRatio = 0.65;
@@ -143,16 +144,20 @@
         let ryRatio = 0.20;
 
         let audioCtx;
-        let lastBeep = 0;
 
         function toggleScan() {
-            isScanning = !isScanning;
-            if (isScanning) {
+            if (isLocked || !isScanning) {
+                // Mula imbasan baharu / Reset
+                isLocked = false;
+                isScanning = true;
                 scanBtn.innerText = "IMBASAN: ON (Tekan OFF)";
                 scanBtn.classList.add('active');
+                document.body.className = "";
                 statusEl.innerText = "MENGIMBAS...";
-                detailEl.innerText = `Memantau kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} (non-kick)`;
+                detailEl.innerText = `Memantau kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} (1 kali imbasan)`;
             } else {
+                // Hentikan imbasan manual
+                isScanning = false;
                 scanBtn.innerText = "IMBASAN: OFF (Tekan ON)";
                 scanBtn.classList.remove('active');
                 document.body.className = "";
@@ -165,8 +170,8 @@
             targetFoot = foot;
             document.getElementById('btn-left').classList.toggle('selected', foot === 'left');
             document.getElementById('btn-right').classList.toggle('selected', foot === 'right');
-            if (isScanning) {
-                detailEl.innerText = `Memantau kaki ${foot === 'left' ? 'KIRI' : 'KANAN'} (non-kick)`;
+            if (isScanning && !isLocked) {
+                detailEl.innerText = `Memantau kaki ${foot === 'left' ? 'KIRI' : 'KANAN'} (1 kali imbasan)`;
             }
         }
 
@@ -180,19 +185,16 @@
         }
 
         function playBeep() {
-            const now = Date.now();
-            if (now - lastBeep < 700) return;
-            lastBeep = now;
             if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
             osc.type = 'square';
             osc.frequency.setValueAtTime(900, audioCtx.currentTime);
-            gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.6, audioCtx.currentTime);
             osc.connect(gain);
             gain.connect(audioCtx.destination);
             osc.start();
-            setTimeout(() => osc.stop(), 250);
+            setTimeout(() => osc.stop(), 400); // 1 bunyi beep jelas
         }
 
         function isInsideEllipse(px, py, cx, cy, rx, ry) {
@@ -216,17 +218,16 @@
             const rx = rxRatio * w;
             const ry = ryRatio * h;
 
-            // Lukis Bulatan Servis (Garisan Kuning)
+            // Lukis Bulatan Servis
             canvasCtx.beginPath();
             canvasCtx.ellipse(cx, cy, rx, ry, 0, 0, 2 * Math.PI);
-            canvasCtx.strokeStyle = '#facc15';
+            canvasCtx.strokeStyle = isLocked ? '#ef4444' : '#facc15';
             canvasCtx.lineWidth = 6;
             canvasCtx.stroke();
 
             if (results.poseLandmarks) {
                 drawConnectors(canvasCtx, results.poseLandmarks, POSE_CONNECTIONS, {color: '#00FF00', lineWidth: 2});
 
-                // Pilih SATU kaki sahaja berdasarkan pilihan (27 = kiri, 28 = kanan)
                 const ankleIndex = (targetFoot === 'left') ? 27 : 28;
                 const nonKickAnkle = results.poseLandmarks[ankleIndex];
 
@@ -235,21 +236,25 @@
                     const ay = nonKickAnkle.y * h;
                     const inside = isInsideEllipse(ax, ay, cx, cy, rx, ry);
 
-                    // Lukis titik besar pada kaki non-kick sahaja
                     canvasCtx.beginPath();
                     canvasCtx.arc(ax, ay, 14, 0, 2 * Math.PI);
-                    canvasCtx.fillStyle = (!isScanning) ? '#facc15' : (inside ? '#3b82f6' : '#ef4444');
+                    canvasCtx.fillStyle = isLocked ? '#ef4444' : ((!isScanning) ? '#facc15' : (inside ? '#3b82f6' : '#ef4444'));
                     canvasCtx.fill();
                     canvasCtx.strokeStyle = 'white';
                     canvasCtx.lineWidth = 2;
                     canvasCtx.stroke();
 
-                    // Hanya aktifkan amaran & bunyi jika mod IMBASAN = ON
-                    if (isScanning) {
+                    // Hanya proses jika sedang imbas & belum dikunci
+                    if (isScanning && !isLocked) {
                         if (!inside) {
+                            // KUNCI KEPUTUSAN: Bunyi sekali & berhenti automatik
+                            isLocked = true;
+                            isScanning = false;
                             document.body.className = "batal";
-                            statusEl.innerText = "BATAL! ❌";
-                            detailEl.innerText = `Kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} keluar bulatan`;
+                            statusEl.innerText = "BATAL! ❌ (DIKUNCI)";
+                            detailEl.innerText = `Kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} keluar. Tekan RESET untuk servis baru.`;
+                            scanBtn.innerText = "RESET / IMBAS SEMULA";
+                            scanBtn.classList.remove('active');
                             playBeep();
                         } else {
                             document.body.className = "sah";
@@ -286,7 +291,6 @@
                 videoElement.srcObject = stream;
                 await videoElement.play();
 
-                // Tunjukkan butang ON/OFF dan pilihan kaki selepas kamera aktif
                 scanBtn.style.display = 'inline-block';
                 document.getElementById('foot-selector').style.display = 'block';
                 statusEl.innerText = "MOD STANDBY (OFF)";
