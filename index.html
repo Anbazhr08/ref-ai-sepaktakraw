@@ -3,9 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Ref-AI: MediaPipe Sepak Takraw</title>
-    <!-- Library MediaPipe Pose & Camera -->
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <title>Ref-AI: Bulatan Servis Sepak Takraw</title>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
     <style>
@@ -38,13 +36,13 @@
             display: block;
         }
         #status {
-            font-size: 32px;
+            font-size: 30px;
             font-weight: bold;
-            margin: 10px 0 5px;
+            margin: 8px 0 4px;
         }
         #detail {
-            font-size: 16px;
-            margin-bottom: 10px;
+            font-size: 15px;
+            margin-bottom: 8px;
         }
         button {
             padding: 14px 28px;
@@ -55,23 +53,27 @@
             border: none;
             border-radius: 8px;
             cursor: pointer;
-            margin: 10px 5px;
+            margin: 8px 5px;
         }
         .controls {
-            background: rgba(0,0,0,0.6);
-            padding: 10px;
+            background: rgba(0,0,0,0.7);
+            padding: 12px;
             border-radius: 8px;
             max-width: 480px;
             margin: 10px auto;
-            font-size: 14px;
+            font-size: 13px;
+            text-align: left;
         }
-        input[type="range"] { width: 80%; }
+        .control-row {
+            margin-bottom: 8px;
+        }
+        input[type="range"] { width: 100%; }
     </style>
 </head>
 <body>
 
     <div id="status">REF-AI: SEDIA</div>
-    <div id="detail">Tekan Mula & halakan kamera ke kaki Tekong</div>
+    <div id="detail">Tekan Mula & laras bulatan ikut gelanggang</div>
     
     <button id="start-btn" onclick="startApp()">MULA KAMERA</button>
 
@@ -81,10 +83,20 @@
     </div>
 
     <div class="controls">
-        <label>Laras Garisan Sempadan Bulatan (Kanan): <span id="line-val">70</span>%</label><br>
-        <input type="range" id="line-slider" min="20" max="95" value="70" oninput="updateLine(this.value)">
-        <p style="margin:5px 0 0; opacity:0.8; font-size:12px;">
-            *Jika buku lali (titik biru) melepasi garisan kuning ini = <b>BATAL + BEEP</b>
+        <div class="control-row">
+            <label>Lebar Bulatan: <span id="rx-val">35</span>%</label>
+            <input type="range" id="rx-slider" min="10" max="48" value="35" oninput="updateCircle()">
+        </div>
+        <div class="control-row">
+            <label>Tinggi/Bujur (ikut sudut kamera): <span id="ry-val">20</span>%</label>
+            <input type="range" id="ry-slider" min="5" max="45" value="20" oninput="updateCircle()">
+        </div>
+        <div class="control-row">
+            <label>Naik/Turun Posisi Bulatan: <span id="cy-val">65</span>%</label>
+            <input type="range" id="cy-slider" min="20" max="90" value="65" oninput="updateCircle()">
+        </div>
+        <p style="margin:5px 0 0; opacity:0.85; font-size:12px; text-align:center;">
+            *Jika titik biru buku lali keluar dari garisan kuning bulatan = <b>BATAL + BEEP</b>
         </p>
     </div>
 
@@ -95,13 +107,22 @@
         const statusEl = document.getElementById('status');
         const detailEl = document.getElementById('detail');
 
-        let lineThreshold = 0.70; // 70% dari kiri skrin
+        // Tetapan asal bulatan servis (dalam peratus skrin)
+        let cxRatio = 0.50; // Tengah kiri-kanan
+        let cyRatio = 0.65; // Posisi bawah sedikit (tempat kaki)
+        let rxRatio = 0.35; // Jejari lebar (mendatar)
+        let ryRatio = 0.20; // Jejari tinggi (menegak - bujur perspektif)
+
         let audioCtx;
         let lastBeep = 0;
 
-        function updateLine(val) {
-            lineThreshold = val / 100;
-            document.getElementById('line-val').innerText = val;
+        function updateCircle() {
+            rxRatio = document.getElementById('rx-slider').value / 100;
+            ryRatio = document.getElementById('ry-slider').value / 100;
+            cyRatio = document.getElementById('cy-slider').value / 100;
+            document.getElementById('rx-val').innerText = Math.round(rxRatio * 100);
+            document.getElementById('ry-val').innerText = Math.round(ryRatio * 100);
+            document.getElementById('cy-val').innerText = Math.round(cyRatio * 100);
         }
 
         function playBeep() {
@@ -120,55 +141,69 @@
             setTimeout(() => osc.stop(), 250);
         }
 
+        function isInsideEllipse(px, py, cx, cy, rx, ry) {
+            const dx = (px - cx) / rx;
+            const dy = (py - cy) / ry;
+            return (dx * dx + dy * dy) <= 1.0;
+        }
+
         function onResults(results) {
-            canvasElement.width = results.image.width;
-            canvasElement.height = results.image.height;
+            const w = results.image.width;
+            const h = results.image.height;
+            canvasElement.width = w;
+            canvasElement.height = h;
 
             canvasCtx.save();
-            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
-            canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
+            canvasCtx.clearRect(0, 0, w, h);
+            canvasCtx.drawImage(results.image, 0, 0, w, h);
 
-            // Lukis garisan sempadan bulatan (Garisan Kuning)
-            const lineX = lineThreshold * canvasElement.width;
+            // Kira koordinat bulatan servis pada skrin
+            const cx = cxRatio * w;
+            const cy = cyRatio * h;
+            const rx = rxRatio * w;
+            const ry = ryRatio * h;
+
+            // Lukis Bulatan Servis (Garisan Kuning)
             canvasCtx.beginPath();
-            canvasCtx.moveTo(lineX, 0);
-            canvasCtx.lineTo(lineX, canvasElement.height);
+            canvasCtx.ellipse(cx, cy, rx, ry, 0, 0, 2 * Math.PI);
             canvasCtx.strokeStyle = '#facc15';
             canvasCtx.lineWidth = 6;
             canvasCtx.stroke();
 
             if (results.poseLandmarks) {
-                // Lukis rangka badan ringkas
                 drawConnectors(canvasCtx, results.poseLandmarks, POSE_CONNECTIONS, {color: '#00FF00', lineWidth: 2});
                 drawLandmarks(canvasCtx, results.poseLandmarks, {color: '#FF0000', lineWidth: 1, radius: 3});
 
-                // Landmark 27 = Buku lali kiri, Landmark 28 = Buku lali kanan
                 const leftAnkle = results.poseLandmarks[27];
                 const rightAnkle = results.poseLandmarks[28];
 
-                // Serlahkan kedua-dua buku lali dengan bulatan biru besar
+                let anyOut = false;
+
                 [leftAnkle, rightAnkle].forEach(ankle => {
                     if (ankle && ankle.visibility > 0.5) {
+                        const ax = ankle.x * w;
+                        const ay = ankle.y * h;
+                        const inside = isInsideEllipse(ax, ay, cx, cy, rx, ry);
+
+                        // Lukis titik biru jika dalam bulatan, merah jika luar
                         canvasCtx.beginPath();
-                        canvasCtx.arc(ankle.x * canvasElement.width, ankle.y * canvasElement.height, 12, 0, 2 * Math.PI);
-                        canvasCtx.fillStyle = '#3b82f6';
+                        canvasCtx.arc(ax, ay, 12, 0, 2 * Math.PI);
+                        canvasCtx.fillStyle = inside ? '#3b82f6' : '#ef4444';
                         canvasCtx.fill();
+
+                        if (!inside) anyOut = true;
                     }
                 });
 
-                // Kesan jika salah satu kaki (non-kick) melepasi garisan kuning ke kanan
-                const isOut = (leftAnkle && leftAnkle.visibility > 0.5 && leftAnkle.x > lineThreshold) ||
-                              (rightAnkle && rightAnkle.visibility > 0.5 && rightAnkle.x > lineThreshold);
-
-                if (isOut) {
+                if (anyOut) {
                     document.body.className = "batal";
                     statusEl.innerText = "BATAL! ❌";
-                    detailEl.innerText = "Kaki melepasi sempadan bulatan";
+                    detailEl.innerText = "Kaki keluar dari bulatan servis";
                     playBeep();
                 } else {
                     document.body.className = "sah";
                     statusEl.innerText = "SAH ✓";
-                    detailEl.innerText = "Posisi kaki di dalam zon";
+                    detailEl.innerText = "Posisi kaki di dalam bulatan";
                 }
             }
             canvasCtx.restore();
@@ -185,20 +220,32 @@
         });
         pose.onResults(onResults);
 
-        function startApp() {
+        async function startApp() {
             document.getElementById('start-btn').style.display = 'none';
             statusEl.innerText = "MEMUATKAN AI...";
             if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
-            const camera = new Camera(videoElement, {
-                onFrame: async () => {
-                    await pose.send({image: videoElement});
-                },
-                facingMode: 'environment', // Guna kamera belakang telefon Android
-                width: 480,
-                height: 640
-            });
-            camera.start();
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: "environment" } },
+                    audio: false
+                });
+                videoElement.srcObject = stream;
+                await videoElement.play();
+
+                async function detectFrame() {
+                    if (videoElement.readyState >= 2) {
+                        await pose.send({ image: videoElement });
+                    }
+                    requestAnimationFrame(detectFrame);
+                }
+                detectFrame();
+            } catch (err) {
+                statusEl.innerText = "RALAT KAMERA";
+                detailEl.innerText = "Sila tutup aplikasi lain & refresh.";
+                console.error(err);
+                document.getElementById('start-btn').style.display = 'inline-block';
+            }
         }
     </script>
 </body>
