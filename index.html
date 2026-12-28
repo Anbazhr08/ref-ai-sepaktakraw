@@ -1,0 +1,228 @@
+
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ref-AI | Sepak Takraw</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #10151d;
+  color: white;
+  text-align: center;
+}
+
+header {
+  background: #870000;
+  padding: 22px 12px;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 27px;
+}
+
+header p {
+  margin-bottom: 0;
+  font-size: 13px;
+}
+
+.container {
+  max-width: 750px;
+  margin: auto;
+  padding: 18px;
+}
+
+.panel {
+  background: #1d2632;
+  padding: 18px;
+  border-radius: 12px;
+  margin-bottom: 15px;
+}
+
+video {
+  width: 100%;
+  background: #000;
+  border-radius: 10px;
+  min-height: 220px;
+  object-fit: cover;
+}
+
+.status {
+  padding: 17px;
+  border-radius: 10px;
+  background: #174c31;
+  font-size: 23px;
+  font-weight: bold;
+  margin: 15px 0;
+}
+
+.status.error {
+  background: #9b1010;
+}
+
+button {
+  padding: 13px 18px;
+  margin: 5px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.start { background: #16a05b; color: white; }
+.stop { background: #b62b2b; color: white; }
+.test { background: #e6a800; color: black; }
+
+.small {
+  color: #b8c2cf;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+footer {
+  padding: 20px;
+  color: #9ba8b6;
+  font-size: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>REF-AI</h1>
+  <p>PEMBANTU PENGADIL DIGITAL SEPAK TAKRAW</p>
+</header>
+
+<div class="container">
+
+  <div class="panel">
+    <h3>LIVE CAMERA</h3>
+
+    <video id="camera" autoplay playsinline muted></video>
+
+    <button class="start" onclick="startCamera()">
+      START CAMERA
+    </button>
+
+    <button class="stop" onclick="stopCamera()">
+      STOP CAMERA
+    </button>
+  </div>
+
+  <div class="panel">
+    <h3>STATUS SISTEM</h3>
+
+    <div class="status" id="status">
+      SYSTEM READY
+    </div>
+
+    <p id="message">
+      Menunggu sambungan kamera.
+    </p>
+
+    <p class="small">
+      AI FOOT DETECTION: BELUM DIAKTIFKAN
+    </p>
+  </div>
+
+  <div class="panel">
+    <h3>UJIAN AMARAN</h3>
+
+    <button class="test" onclick="testAlarm()">
+      TEST BEEP
+    </button>
+
+    <p class="small">
+      Butang ini menguji fungsi bunyi amaran sahaja.
+      Ia belum mengesan kesalahan kaki secara automatik.
+    </p>
+  </div>
+
+  <div class="panel">
+    <h3>MAKLUMAT INOVASI</h3>
+    <p>Teknologi: AI Pose Estimation</p>
+    <p>Fokus: Non-Kicking Foot Detection</p>
+    <p>Peraturan: ISTAF 2024 - Klausa 11.1.4</p>
+  </div>
+
+</div>
+
+<footer>
+  REF-AI PROTOTYPE | SEPAK TAKRAW
+</footer>
+
+<script>
+let cameraStream = null;
+
+async function startCamera() {
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: "environment"
+      },
+      audio: false
+    });
+
+    document.getElementById("camera").srcObject =
+      cameraStream;
+
+    document.getElementById("status").className =
+      "status";
+
+    document.getElementById("status").textContent =
+      "CAMERA ACTIVE";
+
+    document.getElementById("message").textContent =
+      "Kamera berjaya disambungkan. Menunggu modul AI.";
+
+  } catch (error) {
+    document.getElementById("message").textContent =
+      "Kamera gagal dibuka: " + error.message;
+  }
+}
+
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+  }
+
+  document.getElementById("camera").srcObject = null;
+
+  document.getElementById("status").textContent =
+    "SYSTEM READY";
+
+  document.getElementById("message").textContent =
+    "Kamera telah dihentikan.";
+}
+
+function testAlarm() {
+  const audio = new AudioContext();
+  const oscillator = audio.createOscillator();
+  const gain = audio.createGain();
+
+  oscillator.connect(gain);
+  gain.connect(audio.destination);
+
+  oscillator.frequency.value = 1000;
+  gain.gain.value = 0.2;
+
+  oscillator.start();
+
+  setTimeout(() => {
+    oscillator.stop();
+    audio.close();
+  }, 400);
+}
+</script>
+
+</body>
+</html>
