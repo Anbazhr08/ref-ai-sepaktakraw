@@ -1,336 +1,205 @@
-
 <!DOCTYPE html>
 <html lang="ms">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ref-AI | Pembantu Pengadil Digital</title>
-
-  <style>
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      padding: 20px;
-      background: #101820;
-      color: white;
-      font-family: Arial, sans-serif;
-      text-align: center;
-    }
-
-    h1 { color: #00e0a4; }
-
-    .container {
-      max-width: 700px;
-      margin: auto;
-    }
-
-    .camera-box {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 4 / 3;
-      background: #000;
-      overflow: hidden;
-      border: 2px solid #00e0a4;
-      border-radius: 12px;
-    }
-
-    video, canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-
-    video {
-      display: block;
-      background: #000;
-    }
-
-    canvas { pointer-events: none; }
-
-    button {
-      margin: 7px;
-      padding: 13px 18px;
-      border: 0;
-      border-radius: 8px;
-      background: #00c995;
-      color: #071b17;
-      font-weight: bold;
-      cursor: pointer;
-    }
-
-    button.stop { background: #e05252; color: white; }
-    button.test { background: #f2c14e; }
-
-    #status {
-      margin: 15px 0;
-      padding: 12px;
-      background: #26343e;
-      border-radius: 8px;
-      color: #00e0a4;
-    }
-
-    #message {
-      min-height: 24px;
-      color: #ffd166;
-      font-size: 14px;
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ref-AI: MediaPipe Sepak Takraw</title>
+    <!-- Library MediaPipe Pose & Camera -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background-color: #111;
+            color: white;
+            margin: 0;
+            padding: 10px;
+            transition: background-color 0.2s;
+        }
+        body.batal { background-color: #dc2626 !important; }
+        body.sah { background-color: #16a34a !important; }
+        
+        .container {
+            position: relative;
+            width: 100%;
+            max-width: 480px;
+            margin: 10px auto;
+            border: 3px solid white;
+            border-radius: 10px;
+            overflow: hidden;
+            background: #000;
+        }
+        video { display: none; }
+        canvas {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+        #status {
+            font-size: 32px;
+            font-weight: bold;
+            margin: 10px 0 5px;
+        }
+        #detail {
+            font-size: 16px;
+            margin-bottom: 10px;
+        }
+        button {
+            padding: 14px 28px;
+            font-size: 18px;
+            font-weight: bold;
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 10px 5px;
+        }
+        .controls {
+            background: rgba(0,0,0,0.6);
+            padding: 10px;
+            border-radius: 8px;
+            max-width: 480px;
+            margin: 10px auto;
+            font-size: 14px;
+        }
+        input[type="range"] { width: 80%; }
+    </style>
 </head>
-
 <body>
-<div class="container">
 
-  <h1>REF-AI</h1>
-  <p>Pembantu Pengadil Digital Sepak Takraw</p>
+    <div id="status">REF-AI: SEDIA</div>
+    <div id="detail">Tekan Mula & halakan kamera ke kaki Tekong</div>
+    
+    <button id="start-btn" onclick="startApp()">MULA KAMERA</button>
 
-  <div id="status">SYSTEM READY</div>
+    <div class="container">
+        <video id="input_video" playsinline></video>
+        <canvas id="output_canvas" width="480" height="640"></canvas>
+    </div>
 
-  <div class="camera-box">
-    <video id="camera" autoplay muted playsinline></video>
-    <canvas id="canvas"></canvas>
-  </div>
+    <div class="controls">
+        <label>Laras Garisan Sempadan Bulatan (Kanan): <span id="line-val">70</span>%</label><br>
+        <input type="range" id="line-slider" min="20" max="95" value="70" oninput="updateLine(this.value)">
+        <p style="margin:5px 0 0; opacity:0.8; font-size:12px;">
+            *Jika buku lali (titik biru) melepasi garisan kuning ini = <b>BATAL + BEEP</b>
+        </p>
+    </div>
 
-  <p id="message">Sila aktifkan kamera untuk memulakan sistem.</p>
+    <script>
+        const videoElement = document.getElementById('input_video');
+        const canvasElement = document.getElementById('output_canvas');
+        const canvasCtx = canvasElement.getContext('2d');
+        const statusEl = document.getElementById('status');
+        const detailEl = document.getElementById('detail');
 
-  <button id="startCamera">START CAMERA</button>
-  <button id="startAI">START AI DETECTION</button>
-  <button id="stopSystem" class="stop">STOP SYSTEM</button>
-  <button id="testBeep" class="test">TEST BEEP</button>
+        let lineThreshold = 0.70; // 70% dari kiri skrin
+        let audioCtx;
+        let lastBeep = 0;
 
-</div>
-
-<script type="module">
-import {
-  FilesetResolver,
-  PoseLandmarker
-} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
-
-const video = document.getElementById("camera");
-const canvas = document.getElementById("canvas");
-const ctx = canvas.getContext("2d");
-
-const statusBox = document.getElementById("status");
-const message = document.getElementById("message");
-
-const cameraButton = document.getElementById("startCamera");
-const aiButton = document.getElementById("startAI");
-const stopButton = document.getElementById("stopSystem");
-const beepButton = document.getElementById("testBeep");
-
-let stream = null;
-let poseLandmarker = null;
-let animationId = null;
-let aiRunning = false;
-let lastVideoTime = -1;
-
-function updateStatus(text) {
-  statusBox.textContent = text;
-}
-
-async function startCamera() {
-  try {
-    message.textContent = "Sedang mengaktifkan kamera...";
-
-    if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error("Akses kamera tidak disokong. Buka laman melalui HTTPS dan Chrome.");
-    }
-
-    if (stream) {
-      stream.getTracks().forEach(track => track.stop());
-    }
-
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: { ideal: "environment" },
-        width: { ideal: 1280 },
-        height: { ideal: 720 }
-      },
-      audio: false
-    });
-
-    video.srcObject = stream;
-
-    await new Promise((resolve, reject) => {
-      video.onloadedmetadata = resolve;
-      video.onerror = () => reject(new Error("Video gagal dimuatkan."));
-    });
-
-    await video.play();
-
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
-
-    updateStatus("CAMERA ACTIVE");
-    message.textContent = "Kamera berjaya diaktifkan.";
-
-  } catch (error) {
-    console.error(error);
-    updateStatus("CAMERA ERROR");
-    message.textContent = error.name + ": " + error.message;
-  }
-}
-
-async function loadAI() {
-  if (poseLandmarker) return;
-
-  message.textContent = "Sedang memuatkan model AI. Sila tunggu...";
-
-  const vision = await FilesetResolver.forVisionTasks(
-    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-  );
-
-  poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
-    baseOptions: {
-      modelAssetPath:
-        "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
-    },
-    runningMode: "VIDEO",
-    numPoses: 1
-  });
-}
-
-async function startAI() {
-  try {
-    if (!stream || video.readyState < 2) {
-      message.textContent = "Sila aktifkan kamera dahulu.";
-      return;
-    }
-
-    aiButton.disabled = true;
-    updateStatus("LOADING AI");
-
-    await loadAI();
-
-    aiRunning = true;
-    updateStatus("AI DETECTION ACTIVE");
-    message.textContent = "AI sedang mengesan kedudukan badan.";
-
-    detectPose();
-
-  } catch (error) {
-    console.error(error);
-    updateStatus("AI ERROR");
-    message.textContent = error.message;
-  } finally {
-    aiButton.disabled = false;
-  }
-}
-
-function detectPose() {
-  if (!aiRunning) return;
-
-  if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
-    lastVideoTime = video.currentTime;
-
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    const result = poseLandmarker.detectForVideo(
-      video,
-      performance.now()
-    );
-
-    if (result.landmarks && result.landmarks.length > 0) {
-      const landmarks = result.landmarks[0];
-
-      // Paparkan titik sendi badan yang dikesan AI.
-      for (const point of landmarks) {
-        if (point.visibility !== undefined && point.visibility < 0.5) {
-          continue;
+        function updateLine(val) {
+            lineThreshold = val / 100;
+            document.getElementById('line-val').innerText = val;
         }
 
-        ctx.beginPath();
-        ctx.arc(
-          point.x * canvas.width,
-          point.y * canvas.height,
-          5, 0, 2 * Math.PI
-        );
-        ctx.fillStyle = "#00ff99";
-        ctx.fill();
-      }
+        function playBeep() {
+            const now = Date.now();
+            if (now - lastBeep < 700) return;
+            lastBeep = now;
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(900, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            setTimeout(() => osc.stop(), 250);
+        }
 
-      // Sambungan bahagian kaki.
-      const connections = [
-        [23, 25], [25, 27], [27, 29], [29, 31],
-        [24, 26], [26, 28], [28, 30], [30, 32],
-        [23, 24]
-      ];
+        function onResults(results) {
+            canvasElement.width = results.image.width;
+            canvasElement.height = results.image.height;
 
-      ctx.strokeStyle = "#00e0a4";
-      ctx.lineWidth = 3;
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.height);
 
-      for (const [a, b] of connections) {
-        const p1 = landmarks[a];
-        const p2 = landmarks[b];
+            // Lukis garisan sempadan bulatan (Garisan Kuning)
+            const lineX = lineThreshold * canvasElement.width;
+            canvasCtx.beginPath();
+            canvasCtx.moveTo(lineX, 0);
+            canvasCtx.lineTo(lineX, canvasElement.height);
+            canvasCtx.strokeStyle = '#facc15';
+            canvasCtx.lineWidth = 6;
+            canvasCtx.stroke();
 
-        ctx.beginPath();
-        ctx.moveTo(p1.x * canvas.width, p1.y * canvas.height);
-        ctx.lineTo(p2.x * canvas.width, p2.y * canvas.height);
-        ctx.stroke();
-      }
-    }
-  }
+            if (results.poseLandmarks) {
+                // Lukis rangka badan ringkas
+                drawConnectors(canvasCtx, results.poseLandmarks, POSE_CONNECTIONS, {color: '#00FF00', lineWidth: 2});
+                drawLandmarks(canvasCtx, results.poseLandmarks, {color: '#FF0000', lineWidth: 1, radius: 3});
 
-  animationId = requestAnimationFrame(detectPose);
-}
+                // Landmark 27 = Buku lali kiri, Landmark 28 = Buku lali kanan
+                const leftAnkle = results.poseLandmarks[27];
+                const rightAnkle = results.poseLandmarks[28];
 
-function stopSystem() {
-  aiRunning = false;
+                // Serlahkan kedua-dua buku lali dengan bulatan biru besar
+                [leftAnkle, rightAnkle].forEach(ankle => {
+                    if (ankle && ankle.visibility > 0.5) {
+                        canvasCtx.beginPath();
+                        canvasCtx.arc(ankle.x * canvasElement.width, ankle.y * canvasElement.height, 12, 0, 2 * Math.PI);
+                        canvasCtx.fillStyle = '#3b82f6';
+                        canvasCtx.fill();
+                    }
+                });
 
-  if (animationId) {
-    cancelAnimationFrame(animationId);
-    animationId = null;
-  }
+                // Kesan jika salah satu kaki (non-kick) melepasi garisan kuning ke kanan
+                const isOut = (leftAnkle && leftAnkle.visibility > 0.5 && leftAnkle.x > lineThreshold) ||
+                              (rightAnkle && rightAnkle.visibility > 0.5 && rightAnkle.x > lineThreshold);
 
-  if (stream) {
-    stream.getTracks().forEach(track => track.stop());
-    stream = null;
-  }
+                if (isOut) {
+                    document.body.className = "batal";
+                    statusEl.innerText = "BATAL! ❌";
+                    detailEl.innerText = "Kaki melepasi sempadan bulatan";
+                    playBeep();
+                } else {
+                    document.body.className = "sah";
+                    statusEl.innerText = "SAH ✓";
+                    detailEl.innerText = "Posisi kaki di dalam zon";
+                }
+            }
+            canvasCtx.restore();
+        }
 
-  video.srcObject = null;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const pose = new Pose({locateFile: (file) => {
+            return `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`;
+        }});
+        pose.setOptions({
+            modelComplexity: 1,
+            smoothLandmarks: true,
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
+        });
+        pose.onResults(onResults);
 
-  updateStatus("SYSTEM STOPPED");
-  message.textContent = "Sistem telah dihentikan.";
-}
+        function startApp() {
+            document.getElementById('start-btn').style.display = 'none';
+            statusEl.innerText = "MEMUATKAN AI...";
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
-function testBeep() {
-  const AudioContextClass =
-    window.AudioContext || window.webkitAudioContext;
-
-  if (!AudioContextClass) {
-    message.textContent = "Audio tidak disokong oleh pelayar.";
-    return;
-  }
-
-  const audio = new AudioContextClass();
-  const oscillator = audio.createOscillator();
-  const gain = audio.createGain();
-
-  oscillator.type = "sine";
-  oscillator.frequency.value = 850;
-  gain.gain.value = 0.2;
-
-  oscillator.connect(gain);
-  gain.connect(audio.destination);
-
-  oscillator.start();
-  oscillator.stop(audio.currentTime + 0.3);
-
-  oscillator.onended = () => audio.close();
-}
-
-// Sambungkan butang kepada fungsi JavaScript.
-cameraButton.addEventListener("click", startCamera);
-aiButton.addEventListener("click", startAI);
-stopButton.addEventListener("click", stopSystem);
-beepButton.addEventListener("click", testBeep);
-
-</script>
+            const camera = new Camera(videoElement, {
+                onFrame: async () => {
+                    await pose.send({image: videoElement});
+                },
+                facingMode: 'environment', // Guna kamera belakang telefon Android
+                width: 480,
+                height: 640
+            });
+            camera.start();
+        }
+    </script>
 </body>
 </html>
