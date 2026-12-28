@@ -21,7 +21,6 @@
         body.batal { background-color: #dc2626 !important; }
         body.sah { background-color: #16a34a !important; }
 
-        /* Susun atur Landscape: Kamera kiri, Panel kanan */
         .app-layout {
             display: flex;
             flex-direction: row;
@@ -30,7 +29,6 @@
             width: 100%;
         }
 
-        /* Jika pengguna masih pegang telefon menegak (Portrait) */
         @media (orientation: portrait) {
             body { overflow-y: auto; height: auto; }
             .app-layout { flex-direction: column; }
@@ -55,7 +53,6 @@
             object-fit: contain;
         }
 
-        /* Paparan status terapung di atas kamera */
         .overlay-status {
             position: absolute;
             top: 8px;
@@ -92,15 +89,36 @@
         button {
             width: 100%;
             padding: 10px;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: bold;
             border: none;
             border-radius: 8px;
             cursor: pointer;
         }
         #start-btn { background-color: #2563eb; color: white; padding: 14px; font-size: 16px; }
-        #scan-btn { background-color: #f59e0b; color: #111; display: none; }
-        #scan-btn.active { background-color: #ef4444; color: white; }
+        
+        .action-row {
+            display: none;
+            gap: 6px;
+        }
+        #standby-btn {
+            flex: 1.2;
+            background-color: #f59e0b;
+            color: #111;
+        }
+        #standby-btn.scanning {
+            background-color: #ef4444;
+            color: white;
+        }
+        #reset-btn {
+            flex: 1;
+            background-color: #6b7280;
+            color: white;
+        }
+        #reset-btn.ready {
+            background-color: #3b82f6;
+            color: white;
+        }
 
         .foot-selector {
             display: none;
@@ -159,11 +177,16 @@
         <!-- SEBELAH KANAN: PANEL KAWALAN & KALIBRASI -->
         <div class="control-panel">
             <button id="start-btn" onclick="startApp()">MULA KAMERA</button>
-            <button id="scan-btn" onclick="toggleScan()">IMBASAN: OFF (Tekan ON)</button>
+
+            <!-- BUTANG BERASINGAN: STANDBY & RESET -->
+            <div class="action-row" id="action-row">
+                <button id="standby-btn" onclick="toggleStandby()">STANDBY (OFF)</button>
+                <button id="reset-btn" onclick="resetDetection()">RESET</button>
+            </div>
 
             <div class="foot-selector" id="foot-selector">
-                <button class="foot-btn selected" id="btn-left" onclick="setFoot('left')">KAKI KIRI</button>
-                <button class="foot-btn" id="btn-right" onclick="setFoot('right')">KAKI KANAN</button>
+                <button class="foot-btn selected" id="btn-left" onclick="setFoot('left')">TUMIT KIRI</button>
+                <button class="foot-btn" id="btn-right" onclick="setFoot('right')">TUMIT KANAN</button>
             </div>
 
             <div class="controls-box">
@@ -189,8 +212,8 @@
                     <input type="range" id="cy-slider" min="20" max="92" value="68" oninput="updateCircle()">
                 </div>
                 <p style="margin:2px 0 0; opacity:0.8; font-size:11px; text-align:center;">
-                    *Hanya memantau <b>Buku Lali & Tumit</b> (pinggul diabaikan).<br>
-                    *<b>AUTO-STOP</b> selepas 1 kesalahan.
+                    *Fokus <b>TUMIT SAHAJA</b>.<br>
+                    *<b>AUTO-STOP</b> bila batal; tekan <b>RESET</b> untuk servis baru.
                 </p>
             </div>
         </div>
@@ -202,11 +225,12 @@
         const canvasCtx = canvasElement.getContext('2d');
         const statusEl = document.getElementById('status');
         const detailEl = document.getElementById('detail');
-        const scanBtn = document.getElementById('scan-btn');
+        const standbyBtn = document.getElementById('standby-btn');
+        const resetBtn = document.getElementById('reset-btn');
 
         let isScanning = false;
         let isLocked = false;
-        let targetFoot = 'left';
+        let targetFoot = 'left'; // 'left' = Landmark 29 (Heel), 'right' = Landmark 30 (Heel)
 
         let circleScale = 1.00;
         let cxRatio = 0.50;
@@ -216,22 +240,41 @@
 
         let audioCtx;
 
-        function toggleScan() {
-            if (isLocked || !isScanning) {
-                isLocked = false;
-                isScanning = true;
-                scanBtn.innerText = "IMBASAN: ON (Tekan OFF)";
-                scanBtn.classList.add('active');
-                document.body.className = "";
+        function toggleStandby() {
+            if (isLocked) return; // Jika sedang terkunci, pengguna perlu tekan RESET dahulu
+            isScanning = !isScanning;
+            updateUIButtons();
+            if (isScanning) {
                 statusEl.innerText = "MENGIMBAS...";
-                detailEl.innerText = `Pantau buku lali ${targetFoot === 'left' ? 'KIRI' : 'KANAN'}`;
+                detailEl.innerText = `Pantau tumit ${targetFoot === 'left' ? 'KIRI' : 'KANAN'}`;
             } else {
-                isScanning = false;
-                scanBtn.innerText = "IMBASAN: OFF (Tekan ON)";
-                scanBtn.classList.remove('active');
                 document.body.className = "";
                 statusEl.innerText = "STANDBY (OFF)";
                 detailEl.innerText = "Laras bulatan & tekan ON bila sedia";
+            }
+        }
+
+        function resetDetection() {
+            isLocked = false;
+            isScanning = false;
+            document.body.className = "";
+            statusEl.innerText = "STANDBY (OFF)";
+            detailEl.innerText = "Sedia untuk servis baharu. Tekan ON untuk imbas.";
+            updateUIButtons();
+        }
+
+        function updateUIButtons() {
+            if (isScanning) {
+                standbyBtn.innerText = "IMBASAN: ON";
+                standbyBtn.classList.add('scanning');
+            } else {
+                standbyBtn.innerText = "STANDBY (OFF)";
+                standbyBtn.classList.remove('scanning');
+            }
+            if (isLocked) {
+                resetBtn.classList.add('ready');
+            } else {
+                resetBtn.classList.remove('ready');
             }
         }
 
@@ -240,7 +283,7 @@
             document.getElementById('btn-left').classList.toggle('selected', foot === 'left');
             document.getElementById('btn-right').classList.toggle('selected', foot === 'right');
             if (isScanning && !isLocked) {
-                detailEl.innerText = `Pantau buku lali ${foot === 'left' ? 'KIRI' : 'KANAN'}`;
+                detailEl.innerText = `Pantau tumit ${foot === 'left' ? 'KIRI' : 'KANAN'}`;
             }
         }
 
@@ -300,35 +343,18 @@
             canvasCtx.stroke();
 
             if (results.poseLandmarks) {
-                // Hanya ambil titik bawah (Buku Lali, Tumit, Hujung Jari Kaki)
-                // Kiri: 27 (Ankle), 29 (Heel), 31 (Toe) | Kanan: 28, 30, 32
-                const idxAnkle = (targetFoot === 'left') ? 27 : 28;
-                const idxHeel  = (targetFoot === 'left') ? 29 : 30;
-                const idxToe   = (targetFoot === 'left') ? 31 : 32;
+                // FOKUS TUMIT SAHAJA: 29 = Tumit Kiri, 30 = Tumit Kanan
+                const idxHeel = (targetFoot === 'left') ? 29 : 30;
+                const heel = results.poseLandmarks[idxHeel];
 
-                const ankle = results.poseLandmarks[idxAnkle];
-                const heel  = results.poseLandmarks[idxHeel];
-                const toe   = results.poseLandmarks[idxToe];
+                if (heel && heel.visibility > 0.65) {
+                    const hx = heel.x * w;
+                    const hy = heel.y * h;
+                    const inside = isInsideEllipse(hx, hy, cx, cy, rx, ry);
 
-                // Pastikan keyakinan AI tinggi (> 0.65) supaya tidak terkeliru dengan pinggul
-                if (ankle && ankle.visibility > 0.65) {
-                    const ax = ankle.x * w;
-                    const ay = ankle.y * h;
-                    const inside = isInsideEllipse(ax, ay, cx, cy, rx, ry);
-
-                    // Lukis garisan pendek tapak kaki sahaja (tiada garisan pinggul)
-                    if (heel && toe && heel.visibility > 0.5 && toe.visibility > 0.5) {
-                        canvasCtx.beginPath();
-                        canvasCtx.moveTo(heel.x * w, heel.y * h);
-                        canvasCtx.lineTo(toe.x * w, toe.y * h);
-                        canvasCtx.strokeStyle = '#00FF00';
-                        canvasCtx.lineWidth = 5;
-                        canvasCtx.stroke();
-                    }
-
-                    // Titik fokus Buku Lali
+                    // Titik fokus Tumit sahaja
                     canvasCtx.beginPath();
-                    canvasCtx.arc(ax, ay, 14, 0, 2 * Math.PI);
+                    canvasCtx.arc(hx, hy, 14, 0, 2 * Math.PI);
                     canvasCtx.fillStyle = isLocked ? '#ef4444' : ((!isScanning) ? '#facc15' : (inside ? '#3b82f6' : '#ef4444'));
                     canvasCtx.fill();
                     canvasCtx.strokeStyle = 'white';
@@ -341,14 +367,13 @@
                             isScanning = false;
                             document.body.className = "batal";
                             statusEl.innerText = "BATAL! ❌ (DIKUNCI)";
-                            detailEl.innerText = `Kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} keluar bulatan`;
-                            scanBtn.innerText = "RESET / IMBAS SEMULA";
-                            scanBtn.classList.remove('active');
+                            detailEl.innerText = `Tumit ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} keluar bulatan`;
+                            updateUIButtons();
                             playBeep();
                         } else {
                             document.body.className = "sah";
                             statusEl.innerText = "SAH ✓";
-                            detailEl.innerText = `Kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} dalam zon`;
+                            detailEl.innerText = `Tumit ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} dalam zon`;
                         }
                     }
                 }
@@ -362,7 +387,7 @@
         pose.setOptions({
             modelComplexity: 1,
             smoothLandmarks: true,
-            minDetectionConfidence: 0.7, // Ditingkatkan supaya lebih tepat
+            minDetectionConfidence: 0.7,
             minTrackingConfidence: 0.7
         });
         pose.onResults(onResults);
@@ -380,7 +405,7 @@
                 videoElement.srcObject = stream;
                 await videoElement.play();
 
-                scanBtn.style.display = 'block';
+                document.getElementById('action-row').style.display = 'flex';
                 document.getElementById('foot-selector').style.display = 'flex';
                 statusEl.innerText = "STANDBY (OFF)";
                 detailEl.innerText = "Laras bulatan & tekan ON bila sedia";
