@@ -82,7 +82,14 @@
             font-size: 13px;
             text-align: left;
         }
-        .control-row { margin-bottom: 8px; }
+        .control-row { margin-bottom: 10px; }
+        .control-row label { display: block; margin-bottom: 2px; }
+        .highlight-row {
+            background: rgba(250, 204, 21, 0.15);
+            padding: 6px 8px;
+            border-radius: 6px;
+            border: 1px solid #facc15;
+        }
         input[type="range"] { width: 100%; }
     </style>
 </head>
@@ -109,6 +116,12 @@
     </div>
 
     <div class="controls">
+        <!-- Saiz Keseluruhan -->
+        <div class="control-row highlight-row">
+            <label><b>Saiz Keseluruhan (Kecil / Besar): <span id="scale-val">100</span>%</b></label>
+            <input type="range" id="scale-slider" min="30" max="150" value="100" oninput="updateCircle()">
+        </div>
+
         <div class="control-row">
             <label>Lebar Bulatan: <span id="rx-val">35</span>%</label>
             <input type="range" id="rx-slider" min="10" max="48" value="35" oninput="updateCircle()">
@@ -117,6 +130,13 @@
             <label>Tinggi/Bujur (ikut sudut kamera): <span id="ry-val">20</span>%</label>
             <input type="range" id="ry-slider" min="5" max="45" value="20" oninput="updateCircle()">
         </div>
+        
+        <!-- Tool Baharu: Kiri / Kanan -->
+        <div class="control-row">
+            <label>Gerak Kiri / Kanan Posisi Bulatan: <span id="cx-val">50</span>%</label>
+            <input type="range" id="cx-slider" min="10" max="90" value="50" oninput="updateCircle()">
+        </div>
+
         <div class="control-row">
             <label>Naik/Turun Posisi Bulatan: <span id="cy-val">65</span>%</label>
             <input type="range" id="cy-slider" min="20" max="90" value="65" oninput="updateCircle()">
@@ -135,10 +155,11 @@
         const scanBtn = document.getElementById('scan-btn');
 
         let isScanning = false;
-        let isLocked = false; // Kunci keputusan supaya hanya detect sekali
+        let isLocked = false;
         let targetFoot = 'left';
 
-        let cxRatio = 0.50;
+        let circleScale = 1.00;
+        let cxRatio = 0.50; // Tengah (50%)
         let cyRatio = 0.65;
         let rxRatio = 0.35;
         let ryRatio = 0.20;
@@ -147,7 +168,6 @@
 
         function toggleScan() {
             if (isLocked || !isScanning) {
-                // Mula imbasan baharu / Reset
                 isLocked = false;
                 isScanning = true;
                 scanBtn.innerText = "IMBASAN: ON (Tekan OFF)";
@@ -156,7 +176,6 @@
                 statusEl.innerText = "MENGIMBAS...";
                 detailEl.innerText = `Memantau kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} (1 kali imbasan)`;
             } else {
-                // Hentikan imbasan manual
                 isScanning = false;
                 scanBtn.innerText = "IMBASAN: OFF (Tekan ON)";
                 scanBtn.classList.remove('active');
@@ -176,11 +195,16 @@
         }
 
         function updateCircle() {
+            circleScale = document.getElementById('scale-slider').value / 100;
             rxRatio = document.getElementById('rx-slider').value / 100;
             ryRatio = document.getElementById('ry-slider').value / 100;
+            cxRatio = document.getElementById('cx-slider').value / 100;
             cyRatio = document.getElementById('cy-slider').value / 100;
+
+            document.getElementById('scale-val').innerText = Math.round(circleScale * 100);
             document.getElementById('rx-val').innerText = Math.round(rxRatio * 100);
             document.getElementById('ry-val').innerText = Math.round(ryRatio * 100);
+            document.getElementById('cx-val').innerText = Math.round(cxRatio * 100);
             document.getElementById('cy-val').innerText = Math.round(cyRatio * 100);
         }
 
@@ -194,7 +218,7 @@
             osc.connect(gain);
             gain.connect(audioCtx.destination);
             osc.start();
-            setTimeout(() => osc.stop(), 400); // 1 bunyi beep jelas
+            setTimeout(() => osc.stop(), 400);
         }
 
         function isInsideEllipse(px, py, cx, cy, rx, ry) {
@@ -215,8 +239,8 @@
 
             const cx = cxRatio * w;
             const cy = cyRatio * h;
-            const rx = rxRatio * w;
-            const ry = ryRatio * h;
+            const rx = rxRatio * w * circleScale;
+            const ry = ryRatio * h * circleScale;
 
             // Lukis Bulatan Servis
             canvasCtx.beginPath();
@@ -244,10 +268,8 @@
                     canvasCtx.lineWidth = 2;
                     canvasCtx.stroke();
 
-                    // Hanya proses jika sedang imbas & belum dikunci
                     if (isScanning && !isLocked) {
                         if (!inside) {
-                            // KUNCI KEPUTUSAN: Bunyi sekali & berhenti automatik
                             isLocked = true;
                             isScanning = false;
                             document.body.className = "batal";
