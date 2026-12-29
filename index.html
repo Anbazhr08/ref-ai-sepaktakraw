@@ -85,4 +85,495 @@
             padding: 12px;
             overflow-y: auto;
             display: flex;
-            flex
+            flex-direction: column;
+            gap: 8px;
+            font-size: 12px;
+        }
+
+        .logo-box {
+            text-align: center;
+            margin-bottom: 4px;
+        }
+        .logo-box img {
+            max-height: 90px;
+            width: auto;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 6px 12px;
+            border-radius: 8px;
+        }
+
+        button {
+            width: 100%;
+            padding: 9px;
+            font-size: 13px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .cam-row {
+            display: flex;
+            gap: 6px;
+        }
+        #cam-btn {
+            flex: 1.4;
+            background-color: #2563eb;
+            color: white;
+        }
+        #cam-btn.off-mode {
+            background-color: #4b5563;
+        }
+        #flip-btn {
+            flex: 1;
+            background-color: #7c3aed;
+            color: white;
+        }
+        #flip-btn.flipped {
+            background-color: #a855f7;
+            border: 2px solid white;
+        }
+
+        .action-row {
+            display: none;
+            gap: 6px;
+        }
+        #standby-btn {
+            flex: 1.2;
+            background-color: #f59e0b;
+            color: #111;
+        }
+        #standby-btn.scanning {
+            background-color: #ef4444;
+            color: white;
+        }
+        #reset-btn {
+            flex: 1;
+            background-color: #6b7280;
+            color: white;
+        }
+        #reset-btn.ready {
+            background-color: #3b82f6;
+            color: white;
+        }
+
+        .foot-section {
+            display: none;
+            flex-direction: column;
+            gap: 4px;
+            text-align: center;
+        }
+        .section-title {
+            font-size: 11px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+            color: #facc15;
+            text-transform: uppercase;
+            margin-top: 2px;
+        }
+        .selector-row {
+            display: flex;
+            gap: 5px;
+        }
+        .opt-btn {
+            flex: 1;
+            background-color: #374151;
+            color: white;
+            padding: 7px 4px;
+            font-size: 11px;
+        }
+        .opt-btn.selected {
+            background-color: #10b981;
+            border: 2px solid white;
+        }
+
+        .controls-box {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            border-top: 1px solid #444;
+            padding-top: 6px;
+        }
+        .control-row label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1px;
+        }
+        .highlight-row {
+            background: rgba(250, 204, 21, 0.15);
+            padding: 5px 6px;
+            border-radius: 6px;
+            border: 1px solid #facc15;
+        }
+        input[type="range"] {
+            width: 100%;
+            margin: 0;
+            height: 18px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-layout">
+        <!-- SEBELAH KIRI: KAMERA PENUH -->
+        <div class="video-panel">
+            <video id="input_video" playsinline></video>
+            <canvas id="output_canvas"></canvas>
+            <div class="overlay-status">
+                <div id="status">REF-AI: SEDIA</div>
+                <div id="detail">Tekan Buka Kamera untuk bermula</div>
+            </div>
+        </div>
+
+        <!-- SEBELAH KANAN: PANEL KAWALAN & KALIBRASI -->
+        <div class="control-panel">
+            <!-- LOGO FAKULTI (SAIZ BESAR) -->
+            <div class="logo-box" id="logo-box">
+                <img src="logo.png" alt="Logo FSSK" onerror="document.getElementById('logo-box').style.display='none'">
+            </div>
+
+            <!-- BUTANG ON/OFF KAMERA & FLIP/MIRROR -->
+            <div class="cam-row">
+                <button id="cam-btn" onclick="toggleCamera()">BUKA KAMERA</button>
+                <button id="flip-btn" onclick="toggleFlip()">FLIP: OFF</button>
+            </div>
+
+            <!-- BUTANG BERASINGAN: STANDBY & RESET -->
+            <div class="action-row" id="action-row">
+                <button id="standby-btn" onclick="toggleStandby()">STANDBY (OFF)</button>
+                <button id="reset-btn" onclick="resetDetection()">RESET</button>
+            </div>
+
+            <!-- PILIHAN KAKI & TITIK PENGESANAN -->
+            <div class="foot-section" id="foot-section">
+                <div class="section-title">Non-Kick</div>
+                <div class="selector-row">
+                    <button class="opt-btn selected" id="btn-left" onclick="setFoot('left')">KAKI KIRI</button>
+                    <button class="opt-btn" id="btn-right" onclick="setFoot('right')">KAKI KANAN</button>
+                </div>
+
+                <div class="section-title" style="margin-top:4px;">Titik Pengesanan (Paras Lantai)</div>
+                <div class="selector-row">
+                    <button class="opt-btn selected" id="pt-mid" onclick="setPointMode('mid')">TAPAK TENGAH</button>
+                    <button class="opt-btn" id="pt-heel" onclick="setPointMode('heel')">TUMIT</button>
+                    <button class="opt-btn" id="pt-toe" onclick="setPointMode('toe')">HUJUNG</button>
+                </div>
+            </div>
+
+            <div class="controls-box">
+                <div class="control-row highlight-row">
+                    <label><b>Saiz Bulatan:</b> <span><span id="scale-val">100</span>%</span></label>
+                    <input type="range" id="scale-slider" min="30" max="150" value="100" oninput="updateCircle()">
+                </div>
+
+                <div class="control-row">
+                    <label><span>Lebar:</span> <span><span id="rx-val">28</span>%</span></label>
+                    <input type="range" id="rx-slider" min="8" max="48" value="28" oninput="updateCircle()">
+                </div>
+                <div class="control-row">
+                    <label><span>Tinggi/Bujur:</span> <span><span id="ry-val">22</span>%</span></label>
+                    <input type="range" id="ry-slider" min="5" max="45" value="22" oninput="updateCircle()">
+                </div>
+                <div class="control-row">
+                    <label><span>Kiri / Kanan:</span> <span><span id="cx-val">50</span>%</span></label>
+                    <input type="range" id="cx-slider" min="10" max="90" value="50" oninput="updateCircle()">
+                </div>
+                <div class="control-row">
+                    <label><span>Atas / Bawah:</span> <span><span id="cy-val">68</span>%</span></label>
+                    <input type="range" id="cy-slider" min="20" max="92" value="68" oninput="updateCircle()">
+                </div>
+                <p style="margin:2px 0 0; opacity:0.8; font-size:11px; text-align:center;">
+                    *<b>AUTO-STOP</b> bila batal; tekan <b>RESET</b> untuk terus imbas semula.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const videoElement = document.getElementById('input_video');
+        const canvasElement = document.getElementById('output_canvas');
+        const canvasCtx = canvasElement.getContext('2d');
+        const statusEl = document.getElementById('status');
+        const detailEl = document.getElementById('detail');
+        const camBtn = document.getElementById('cam-btn');
+        const flipBtn = document.getElementById('flip-btn');
+        const standbyBtn = document.getElementById('standby-btn');
+        const resetBtn = document.getElementById('reset-btn');
+
+        let stream = null;
+        let isCameraOn = false;
+        let isFlipped = false;
+        let isScanning = false;
+        let isLocked = false;
+        let targetFoot = 'left'; 
+        let pointMode = 'mid';   
+
+        let circleScale = 1.00;
+        let cxRatio = 0.50;
+        let cyRatio = 0.68;
+        let rxRatio = 0.28;
+        let ryRatio = 0.22;
+
+        let audioCtx;
+
+        function toggleFlip() {
+            isFlipped = !isFlipped;
+            flipBtn.innerText = isFlipped ? "FLIP: ON" : "FLIP: OFF";
+            flipBtn.classList.toggle('flipped', isFlipped);
+        }
+
+        async function toggleCamera() {
+            if (!isCameraOn) {
+                await startCamera();
+            } else {
+                stopCamera();
+            }
+        }
+
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            isCameraOn = false;
+            isScanning = false;
+            isLocked = false;
+            videoElement.srcObject = null;
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+
+            camBtn.innerText = "BUKA KAMERA";
+            camBtn.classList.remove('off-mode');
+            document.getElementById('action-row').style.display = 'none';
+            document.getElementById('foot-section').style.display = 'none';
+            document.body.className = "";
+            statusEl.innerText = "KAMERA DITUTUP";
+            detailEl.innerText = "Tekan Buka Kamera untuk sambung semula";
+            updateUIButtons();
+        }
+
+        function toggleStandby() {
+            if (isLocked || !isCameraOn) return;
+            isScanning = !isScanning;
+            updateUIButtons();
+            if (isScanning) {
+                statusEl.innerText = "MENGIMBAS...";
+                detailEl.innerText = `Pantau kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'}`;
+            } else {
+                document.body.className = "";
+                statusEl.innerText = "STANDBY (OFF)";
+                detailEl.innerText = "Laras bulatan & tekan ON bila sedia";
+            }
+        }
+
+        function resetDetection() {
+            if (!isCameraOn) return;
+            isLocked = false;
+            isScanning = true;
+            document.body.className = "";
+            statusEl.innerText = "MENGIMBAS...";
+            detailEl.innerText = `Sedia semula! Pantau kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'}`;
+            updateUIButtons();
+        }
+
+        function updateUIButtons() {
+            if (isScanning) {
+                standbyBtn.innerText = "IMBASAN: ON";
+                standbyBtn.classList.add('scanning');
+            } else {
+                standbyBtn.innerText = "STANDBY (OFF)";
+                standbyBtn.classList.remove('scanning');
+            }
+            resetBtn.classList.toggle('ready', isLocked);
+        }
+
+        function setFoot(foot) {
+            targetFoot = foot;
+            document.getElementById('btn-left').classList.toggle('selected', foot === 'left');
+            document.getElementById('btn-right').classList.toggle('selected', foot === 'right');
+            if (isScanning && !isLocked) {
+                detailEl.innerText = `Pantau kaki ${foot === 'left' ? 'KIRI' : 'KANAN'}`;
+            }
+        }
+
+        function setPointMode(mode) {
+            pointMode = mode;
+            document.getElementById('pt-mid').classList.toggle('selected', mode === 'mid');
+            document.getElementById('pt-heel').classList.toggle('selected', mode === 'heel');
+            document.getElementById('pt-toe').classList.toggle('selected', mode === 'toe');
+        }
+
+        function updateCircle() {
+            circleScale = document.getElementById('scale-slider').value / 100;
+            rxRatio = document.getElementById('rx-slider').value / 100;
+            ryRatio = document.getElementById('ry-slider').value / 100;
+            cxRatio = document.getElementById('cx-slider').value / 100;
+            cyRatio = document.getElementById('cy-slider').value / 100;
+
+            document.getElementById('scale-val').innerText = Math.round(circleScale * 100);
+            document.getElementById('rx-val').innerText = Math.round(rxRatio * 100);
+            document.getElementById('ry-val').innerText = Math.round(ryRatio * 100);
+            document.getElementById('cx-val').innerText = Math.round(cxRatio * 100);
+            document.getElementById('cy-val').innerText = Math.round(cyRatio * 100);
+        }
+
+        function playBeep() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(900, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.6, audioCtx.currentTime);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            setTimeout(() => osc.stop(), 400);
+        }
+
+        function isInsideEllipse(px, py, cx, cy, rx, ry) {
+            const dx = (px - cx) / rx;
+            const dy = (py - cy) / ry;
+            return (dx * dx + dy * dy) <= 1.0;
+        }
+
+        function onResults(results) {
+            if (!isCameraOn) return;
+
+            const w = results.image.width;
+            const h = results.image.height;
+            canvasElement.width = w;
+            canvasElement.height = h;
+
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, w, h);
+
+            if (isFlipped) {
+                canvasCtx.translate(w, 0);
+                canvasCtx.scale(-1, 1);
+            }
+            canvasCtx.drawImage(results.image, 0, 0, w, h);
+            canvasCtx.restore();
+
+            const cx = cxRatio * w;
+            const cy = cyRatio * h;
+            const rx = rxRatio * w * circleScale;
+            const ry = ryRatio * h * circleScale;
+
+            canvasCtx.beginPath();
+            canvasCtx.ellipse(cx, cy, rx, ry, 0, 0, 2 * Math.PI);
+            canvasCtx.strokeStyle = isLocked ? '#ef4444' : '#facc15';
+            canvasCtx.lineWidth = 6;
+            canvasCtx.stroke();
+
+            if (results.poseLandmarks) {
+                const idxHeel = (targetFoot === 'left') ? 29 : 30;
+                const idxToe  = (targetFoot === 'left') ? 31 : 32;
+                const heel = results.poseLandmarks[idxHeel];
+                const toe  = results.poseLandmarks[idxToe];
+
+                let targetX = null;
+                let targetY = null;
+
+                if (pointMode === 'heel' && heel && heel.visibility > 0.6) {
+                    targetX = isFlipped ? (1 - heel.x) * w : heel.x * w;
+                    targetY = heel.y * h;
+                } else if (pointMode === 'toe' && toe && toe.visibility > 0.6) {
+                    targetX = isFlipped ? (1 - toe.x) * w : toe.x * w;
+                    targetY = toe.y * h;
+                } else if (pointMode === 'mid' && heel && toe && heel.visibility > 0.55 && toe.visibility > 0.55) {
+                    const avgX = (heel.x + toe.x) / 2;
+                    const avgY = (heel.y + toe.y) / 2;
+                    targetX = isFlipped ? (1 - avgX) * w : avgX * w;
+                    targetY = avgY * h;
+
+                    const hx = isFlipped ? (1 - heel.x) * w : heel.x * w;
+                    const tx = isFlipped ? (1 - toe.x) * w : toe.x * w;
+                    canvasCtx.beginPath();
+                    canvasCtx.moveTo(hx, heel.y * h);
+                    canvasCtx.lineTo(tx, toe.y * h);
+                    canvasCtx.strokeStyle = '#00FF00';
+                    canvasCtx.lineWidth = 4;
+                    canvasCtx.stroke();
+                }
+
+                if (targetX !== null && targetY !== null) {
+                    const inside = isInsideEllipse(targetX, targetY, cx, cy, rx, ry);
+
+                    canvasCtx.beginPath();
+                    canvasCtx.arc(targetX, targetY, 13, 0, 2 * Math.PI);
+                    canvasCtx.fillStyle = isLocked ? '#ef4444' : ((!isScanning) ? '#facc15' : (inside ? '#3b82f6' : '#ef4444'));
+                    canvasCtx.fill();
+                    canvasCtx.strokeStyle = 'white';
+                    canvasCtx.lineWidth = 3;
+                    canvasCtx.stroke();
+
+                    if (isScanning && !isLocked) {
+                        if (!inside) {
+                            isLocked = true;
+                            isScanning = false;
+                            document.body.className = "batal";
+                            statusEl.innerText = "BATAL! ❌ (DIKUNCI)";
+                            detailEl.innerText = `Kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} keluar bulatan`;
+                            updateUIButtons();
+                            playBeep();
+                        } else {
+                            document.body.className = "sah";
+                            statusEl.innerText = "SAH ✓";
+                            detailEl.innerText = `Kaki ${targetFoot === 'left' ? 'KIRI' : 'KANAN'} dalam zon`;
+                        }
+                    }
+                }
+            }
+        }
+
+        const pose = new Pose({locateFile: (file) => {
+            return `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`;
+        }});
+        pose.setOptions({
+            modelComplexity: 1,
+            smoothLandmarks: true,
+            minDetectionConfidence: 0.7,
+            minTrackingConfidence: 0.7
+        });
+        pose.onResults(onResults);
+
+        async function startCamera() {
+            statusEl.innerText = "MEMUATKAN AI...";
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+            try {
+                // Paksa resolusi HD 1280x720 (16:9)
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { 
+                        facingMode: { ideal: "environment" },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    },
+                    audio: false
+                });
+                videoElement.srcObject = stream;
+                await videoElement.play();
+
+                isCameraOn = true;
+                camBtn.innerText = "TUTUP KAMERA";
+                camBtn.classList.add('off-mode');
+                document.getElementById('action-row').style.display = 'flex';
+                document.getElementById('foot-section').style.display = 'flex';
+                statusEl.innerText = "STANDBY (OFF)";
+                detailEl.innerText = "Laras bulatan & tekan ON bila sedia";
+
+                async function detectFrame() {
+                    if (!isCameraOn) return;
+                    if (videoElement.readyState >= 2) {
+                        await pose.send({ image: videoElement });
+                    }
+                    requestAnimationFrame(detectFrame);
+                }
+                detectFrame();
+            } catch (err) {
+                statusEl.innerText = "RALAT KAMERA";
+                detailEl.innerText = "Pastikan DroidCam aktif & refresh.";
+                console.error(err);
+            }
+        }
+    </script>
+</body>
+</html>
