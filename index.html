@@ -93,7 +93,7 @@
         .logo-box img {
             max-height: 45px;
             width: auto;
-            background: rgba(255, 255, 255, 0.9);
+            background: rgba(255, 255, 255, 0.95);
             padding: 4px;
             border-radius: 6px;
         }
@@ -132,8 +132,21 @@
             color: white;
         }
 
-        .foot-selector {
+        .foot-section {
             display: none;
+            flex-direction: column;
+            gap: 4px;
+            text-align: center;
+        }
+        .foot-title {
+            font-size: 11px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+            color: #facc15;
+            text-transform: uppercase;
+        }
+        .foot-selector {
+            display: flex;
             gap: 6px;
         }
         .foot-btn {
@@ -188,9 +201,9 @@
 
         <!-- SEBELAH KANAN: PANEL KAWALAN & KALIBRASI -->
         <div class="control-panel">
-            <!-- LOGO FAKULTI -->
-            <div class="logo-box">
-                <img src="logo.png" alt="Logo FSSK">
+            <!-- LOGO FAKULTI (pastikan nama fail tepat logo.png di GitHub) -->
+            <div class="logo-box" id="logo-box">
+                <img src="logo.png" alt="Logo FSSK" onerror="document.getElementById('logo-box').style.display='none'">
             </div>
 
             <button id="start-btn" onclick="startApp()">MULA KAMERA</button>
@@ -201,9 +214,13 @@
                 <button id="reset-btn" onclick="resetDetection()">RESET</button>
             </div>
 
-            <div class="foot-selector" id="foot-selector">
-                <button class="foot-btn selected" id="btn-left" onclick="setFoot('left')">TUMIT KIRI</button>
-                <button class="foot-btn" id="btn-right" onclick="setFoot('right')">TUMIT KANAN</button>
+            <!-- TAJUK NON-KICK & PILIHAN KAKI -->
+            <div class="foot-section" id="foot-section">
+                <div class="foot-title">Non-Kick</div>
+                <div class="foot-selector">
+                    <button class="foot-btn selected" id="btn-left" onclick="setFoot('left')">KAKI KIRI</button>
+                    <button class="foot-btn" id="btn-right" onclick="setFoot('right')">KAKI KANAN</button>
+                </div>
             </div>
 
             <div class="controls-box">
@@ -422,7 +439,7 @@
                 await videoElement.play();
 
                 document.getElementById('action-row').style.display = 'flex';
-                document.getElementById('foot-selector').style.display = 'flex';
+                document.getElementById('foot-section').style.display = 'flex';
                 statusEl.innerText = "STANDBY (OFF)";
                 detailEl.innerText = "Laras bulatan & tekan ON bila sedia";
 
