@@ -86,6 +86,18 @@
             font-size: 12px;
         }
 
+        .logo-box {
+            text-align: center;
+            margin-bottom: 2px;
+        }
+        .logo-box img {
+            max-height: 45px;
+            width: auto;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 4px;
+            border-radius: 6px;
+        }
+
         button {
             width: 100%;
             padding: 10px;
@@ -176,6 +188,11 @@
 
         <!-- SEBELAH KANAN: PANEL KAWALAN & KALIBRASI -->
         <div class="control-panel">
+            <!-- LOGO FAKULTI -->
+            <div class="logo-box">
+                <img src="logo.png" alt="Logo FSSK">
+            </div>
+
             <button id="start-btn" onclick="startApp()">MULA KAMERA</button>
 
             <!-- BUTANG BERASINGAN: STANDBY & RESET -->
@@ -213,7 +230,7 @@
                 </div>
                 <p style="margin:2px 0 0; opacity:0.8; font-size:11px; text-align:center;">
                     *Fokus <b>TUMIT SAHAJA</b>.<br>
-                    *<b>AUTO-STOP</b> bila batal; tekan <b>RESET</b> untuk servis baru.
+                    *<b>AUTO-STOP</b> bila batal; tekan <b>RESET</b> untuk terus imbas semula.
                 </p>
             </div>
         </div>
@@ -241,7 +258,7 @@
         let audioCtx;
 
         function toggleStandby() {
-            if (isLocked) return; // Jika sedang terkunci, pengguna perlu tekan RESET dahulu
+            if (isLocked) return;
             isScanning = !isScanning;
             updateUIButtons();
             if (isScanning) {
@@ -256,10 +273,10 @@
 
         function resetDetection() {
             isLocked = false;
-            isScanning = false;
+            isScanning = true; // Terus aktifkan semula imbasan (ON)
             document.body.className = "";
-            statusEl.innerText = "STANDBY (OFF)";
-            detailEl.innerText = "Sedia untuk servis baharu. Tekan ON untuk imbas.";
+            statusEl.innerText = "MENGIMBAS...";
+            detailEl.innerText = `Sedia semula! Pantau tumit ${targetFoot === 'left' ? 'KIRI' : 'KANAN'}`;
             updateUIButtons();
         }
 
@@ -352,7 +369,6 @@
                     const hy = heel.y * h;
                     const inside = isInsideEllipse(hx, hy, cx, cy, rx, ry);
 
-                    // Titik fokus Tumit sahaja
                     canvasCtx.beginPath();
                     canvasCtx.arc(hx, hy, 14, 0, 2 * Math.PI);
                     canvasCtx.fillStyle = isLocked ? '#ef4444' : ((!isScanning) ? '#facc15' : (inside ? '#3b82f6' : '#ef4444'));
