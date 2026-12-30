@@ -51,7 +51,7 @@
         canvas {
             width: 100%;
             height: 100%;
-            object-fit: fill; /* Penuh tanpa memotong bahagian kaki */
+            object-fit: fill;
         }
 
         .overlay-status {
@@ -472,26 +472,38 @@
                 let targetX = null;
                 let targetY = null;
 
-                if (pointMode === 'heel' && heel && heel.visibility > 0.35) {
+                const heelOk = heel && heel.visibility > 0.25;
+                const toeOk  = toe && toe.visibility > 0.25;
+
+                if (pointMode === 'heel' && heelOk) {
                     targetX = isFlipped ? (1 - heel.x) * w : heel.x * w;
                     targetY = heel.y * h;
-                } else if (pointMode === 'toe' && toe && toe.visibility > 0.35) {
+                } else if (pointMode === 'toe' && toeOk) {
                     targetX = isFlipped ? (1 - toe.x) * w : toe.x * w;
                     targetY = toe.y * h;
-                } else if (pointMode === 'mid' && heel && toe && heel.visibility > 0.3 && toe.visibility > 0.3) {
-                    const avgX = (heel.x + toe.x) / 2;
-                    const avgY = (heel.y + toe.y) / 2;
-                    targetX = isFlipped ? (1 - avgX) * w : avgX * w;
-                    targetY = avgY * h;
+                } else if (pointMode === 'mid') {
+                    // Sistem sandaran automatik (fallback): takkan hilang walaupun satu titik terlindung
+                    if (heelOk && toeOk) {
+                        const avgX = (heel.x + toe.x) / 2;
+                        const avgY = (heel.y + toe.y) / 2;
+                        targetX = isFlipped ? (1 - avgX) * w : avgX * w;
+                        targetY = avgY * h;
 
-                    const hx = isFlipped ? (1 - heel.x) * w : heel.x * w;
-                    const tx = isFlipped ? (1 - toe.x) * w : toe.x * w;
-                    canvasCtx.beginPath();
-                    canvasCtx.moveTo(hx, heel.y * h);
-                    canvasCtx.lineTo(tx, toe.y * h);
-                    canvasCtx.strokeStyle = '#00FF00';
-                    canvasCtx.lineWidth = 4;
-                    canvasCtx.stroke();
+                        const hx = isFlipped ? (1 - heel.x) * w : heel.x * w;
+                        const tx = isFlipped ? (1 - toe.x) * w : toe.x * w;
+                        canvasCtx.beginPath();
+                        canvasCtx.moveTo(hx, heel.y * h);
+                        canvasCtx.lineTo(tx, toe.y * h);
+                        canvasCtx.strokeStyle = '#00FF00';
+                        canvasCtx.lineWidth = 4;
+                        canvasCtx.stroke();
+                    } else if (heelOk) {
+                        targetX = isFlipped ? (1 - heel.x) * w : heel.x * w;
+                        targetY = heel.y * h;
+                    } else if (toeOk) {
+                        targetX = isFlipped ? (1 - toe.x) * w : toe.x * w;
+                        targetY = toe.y * h;
+                    }
                 }
 
                 if (targetX !== null && targetY !== null) {
@@ -528,7 +540,7 @@
             return `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`;
         }});
         pose.setOptions({
-            modelComplexity: 0, // Lebih laju & ringan untuk demo langsung
+            modelComplexity: 0,
             smoothLandmarks: true,
             minDetectionConfidence: 0.5,
             minTrackingConfidence: 0.5
@@ -543,8 +555,8 @@
                 stream = await navigator.mediaDevices.getUserMedia({
                     video: {
                         facingMode: { ideal: "environment" },
-                        width: { ideal: 1024 },
-                        height: { ideal: 768 }
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
                     },
                     audio: false
                 });
