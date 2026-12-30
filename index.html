@@ -243,7 +243,7 @@
                 <button id="reset-btn" onclick="resetDetection()">RESET</button>
             </div>
 
-            <!-- PILIHAN KAKI SAHAJA (TIADA PILIHAN TITIK) -->
+            <!-- PILIHAN KAKI SAHAJA (IKUT ARAH SKRIN) -->
             <div class="foot-section" id="foot-section">
                 <div class="section-title">Kaki Tumpuan (Non-Kick)</div>
                 <div class="selector-row">
@@ -456,9 +456,9 @@
             canvasCtx.stroke();
 
             if (results.poseLandmarks) {
-                // HANYA BACA TITIK TUMIT (29/30) & HUJUNG KAKI (31/32)
-                const idxHeel = (targetFoot === 'left') ? 29 : 30;
-                const idxToe  = (targetFoot === 'left') ? 31 : 32;
+                // Indeks diterbalikkan supaya butang KIRI/KANAN ikut arah skrin kamera
+                const idxHeel = (targetFoot === 'left') ? 30 : 29;
+                const idxToe  = (targetFoot === 'left') ? 32 : 31;
                 const heel = results.poseLandmarks[idxHeel];
                 const toe  = results.poseLandmarks[idxToe];
 
