@@ -436,6 +436,12 @@
                 canvasCtx.scale(-1, 1);
             }
             canvasCtx.drawImage(results.image, 0, 0, w, h);
+
+            // Ujian Debug: Lukis rangka badan di dalam konteks flip yang sama
+            if (results.poseLandmarks) {
+                drawConnectors(canvasCtx, results.poseLandmarks, POSE_CONNECTIONS, {color: '#00FF00', lineWidth: 2});
+                drawLandmarks(canvasCtx, results.poseLandmarks, {color: '#FF0000', lineWidth: 1, radius: 3});
+            }
             canvasCtx.restore();
 
             const cx = cxRatio * w;
@@ -459,24 +465,15 @@
                 let targetX = null;
                 let targetY = null;
 
-                // Ambang visibility 0.55 supaya AI tak teka titik lutut bila kaki terlindung
-                const heelOk = heel && heel.visibility > 0.55;
-                const toeOk  = toe && toe.visibility > 0.55;
+                // Ambang visibility 0.2 untuk ujian mengesan sendi
+                const heelOk = heel && heel.visibility > 0.2;
+                const toeOk  = toe && toe.visibility > 0.2;
 
                 if (heelOk && toeOk) {
                     const avgX = (heel.x + toe.x) / 2;
                     const avgY = (heel.y + toe.y) / 2;
                     targetX = isFlipped ? (1 - avgX) * w : avgX * w;
                     targetY = avgY * h;
-
-                    const hx = isFlipped ? (1 - heel.x) * w : heel.x * w;
-                    const tx = isFlipped ? (1 - toe.x) * w : toe.x * w;
-                    canvasCtx.beginPath();
-                    canvasCtx.moveTo(hx, heel.y * h);
-                    canvasCtx.lineTo(tx, toe.y * h);
-                    canvasCtx.strokeStyle = '#00FF00';
-                    canvasCtx.lineWidth = 4;
-                    canvasCtx.stroke();
                 } else if (heelOk) {
                     targetX = isFlipped ? (1 - heel.x) * w : heel.x * w;
                     targetY = heel.y * h;
@@ -519,10 +516,10 @@
             return `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`;
         }});
         pose.setOptions({
-            modelComplexity: 1, // Dinaikkan semula supaya lebih tepat pada kaki & tak lompat ke lutut
+            modelComplexity: 0,
             smoothLandmarks: true,
-            minDetectionConfidence: 0.65,
-            minTrackingConfidence: 0.65
+            minDetectionConfidence: 0.3,
+            minTrackingConfidence: 0.3
         });
         pose.onResults(onResults);
 
